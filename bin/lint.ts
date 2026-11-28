@@ -7,12 +7,14 @@
 // Nothing here writes. Deleting and merging stay a human decision.
 
 import { join } from 'node:path';
+import { readFile } from 'node:fs/promises';
 import {
   readFrontmatterFile,
   type Frontmatter,
   type FrontmatterValue,
 } from '../core/frontmatter.ts';
 import { listRoomNames } from '../core/rooms.ts';
+import { parseBehaviour } from '../core/behaviour.ts';
 import { isDeviceName, listDevices, type DeviceRegistry } from '../core/device.ts';
 import { normalize } from '../core/facets.ts';
 import { t, type MessageKey } from '../i18n/catalog.ts';
@@ -68,7 +70,14 @@ export interface LintConfig {
   lang?: Lang;
   /** The project's devices; a `device` in frontmatter must name one of them. */
   devices?: DeviceRegistry;
+  /** The artifact a promise's `part` must resolve in; `index.html` by default. */
+  artifact?: string;
 }
+
+/** A `data-part="<name>"` value, as a regex over the artifact's text. */
+const DATA_PART = /data-part="([^"]*)"/g;
+/** The name a `data-part` and a promise's `part` must be: a lowercase slug. */
+const PART_NAME = /^[a-z][a-z0-9-]*$/;
 
 const typeOf = (v: FrontmatterValue): string => {
   if (Array.isArray(v)) return 'array';
@@ -242,6 +251,42 @@ export async function lintRooms(
     const targetApp = apps.get(target);
     if (app && targetApp && app !== targetApp) {
       add('warn', room, file, 'next-cross-app', { target, app, targetApp });
+    }
+  }
+
+  // The artifact hook: a promise may name a `part`, and the artifact marks the
+  // element it is about with `data-part="<name>"`. Both are read as text — no
+  // HTML parse — and the check reports what would leave a callout unanchored.
+  const artifact = cfg.artifact ?? 'index.html';
+  for (const room of names) {
+    let artifactText: string | null = null;
+    try {
+      artifactText = await readFile(join(cfg.roomsDir, room, artifact), 'utf8');
+    } catch {
+      continue; // no artifact: `doctor` reports that, not this
+    }
+    let behaviourText: string | null = null;
+    try {
+      behaviourText = await readFile(join(cfg.roomsDir, room, 'BEHAVIOUR.md'), 'utf8');
+    } catch {
+      /* no behaviour doc: nothing to anchor */
+    }
+    const seenParts = new Set<string>();
+    const duplicated = new Set<string>();
+    for (const match of artifactText.matchAll(DATA_PART)) {
+      const part = match[1] as string;
+      if (!PART_NAME.test(part)) add('error', room, artifact, 'part-name', { part });
+      if (seenParts.has(part)) duplicated.add(part);
+      else seenParts.add(part);
+    }
+    for (const part of duplicated) add('warn', room, artifact, 'part-duplicate', { part });
+    for (const promise of parseBehaviour(behaviourText)) {
+      if (promise.part && !seenParts.has(promise.part)) {
+        add('warn', room, 'BEHAVIOUR.md', 'part-missing', {
+          id: promise.id,
+          part: promise.part,
+        });
+      }
     }
   }
 

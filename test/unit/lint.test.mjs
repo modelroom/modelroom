@@ -227,3 +227,65 @@ test('two spellings of an app are a variant warning', async () => {
     await rm(cfg.roomsDir, { recursive: true, force: true });
   }
 });
+
+test('a promise part that does not resolve to a data-part is a warning', async () => {
+  const cfg = await fixture({
+    good: {
+      'BRIEF.md': `---\ntitle: Good\n---\n# Good\n`,
+      'BEHAVIOUR.md': `@good-1 part=submit "go"\nScenario: go\n`,
+      'index.html': `<button data-part="submit">Go</button>`,
+    },
+    missing: {
+      'BRIEF.md': `---\ntitle: Missing\n---\n# Missing\n`,
+      'BEHAVIOUR.md': `@missing-1 part=nowhere "go"\nScenario: go\n`,
+      'index.html': `<button data-part="submit">Go</button>`,
+    },
+  });
+  try {
+    const { issues } = await lintRooms(cfg);
+    const missing = issues.filter((i) => i.code === 'part-missing');
+    assert.equal(missing.length, 1);
+    assert.equal(missing[0].room, 'missing');
+    assert.equal(missing[0].level, 'warn');
+    assert.equal(missing[0].params.id, 'missing-1');
+    assert.equal(missing[0].params.part, 'nowhere');
+  } finally {
+    await rm(cfg.roomsDir, { recursive: true, force: true });
+  }
+});
+
+test('two elements sharing a data-part is a warning', async () => {
+  const cfg = await fixture({
+    dup: {
+      'BRIEF.md': `---\ntitle: Dup\n---\n# Dup\n`,
+      'index.html': `<button data-part="submit">A</button><a data-part="submit">B</a>`,
+    },
+  });
+  try {
+    const { issues } = await lintRooms(cfg);
+    const dup = issues.filter((i) => i.code === 'part-duplicate');
+    assert.equal(dup.length, 1);
+    assert.equal(dup[0].level, 'warn');
+    assert.equal(dup[0].params.part, 'submit');
+  } finally {
+    await rm(cfg.roomsDir, { recursive: true, force: true });
+  }
+});
+
+test('a data-part that is not a lowercase slug is an error', async () => {
+  const cfg = await fixture({
+    bad: {
+      'BRIEF.md': `---\ntitle: Bad\n---\n# Bad\n`,
+      'index.html': `<button data-part="Submit">Go</button>`,
+    },
+  });
+  try {
+    const { issues } = await lintRooms(cfg);
+    const bad = issues.filter((i) => i.code === 'part-name');
+    assert.equal(bad.length, 1);
+    assert.equal(bad[0].level, 'error');
+    assert.equal(bad[0].params.part, 'Submit');
+  } finally {
+    await rm(cfg.roomsDir, { recursive: true, force: true });
+  }
+});

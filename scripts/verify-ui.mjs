@@ -105,7 +105,6 @@ const context = await browser.newContext({
 const PAGES = [
   { name: 'dashboard', path: '/' },
   { name: 'room', path: '/rooms/sign-in' },
-  { name: 'settings', path: '/settings' },
   { name: 'kit', path: '/web/kit.html' },
 ];
 
@@ -216,23 +215,53 @@ try {
   await artifactPage.waitForTimeout(300);
   check(!(await stagePosition()), 'artifact: Escape leaves the maximised view');
 
-  // The content surface is tabbed: the artifact, the docs, and the session.
+  // The room is one surface now: a framed mock with callouts, and a rail. There
+  // is no chat and no tabs.
+  check((await artifactPage.locator('.mr-frame').count()) >= 1, 'room: a device frame is drawn');
   check(
-    (await artifactPage.getByRole('tab', { name: 'Artifact' }).count()) === 1,
-    'room: the artifact is a tab',
+    (await artifactPage.locator('.mr-marker').count()) >= 1,
+    'room: the behaviour markers render over the artifact',
   );
+  check((await artifactPage.getByRole('tab').count()) === 0, 'room: there are no tabs any more');
   check(
-    (await artifactPage.getByRole('tab', { name: 'Session' }).count()) === 1,
-    'room: the session is a tab',
+    (await artifactPage.locator('.mr-rail').count()) === 1,
+    'room: the brief · spec · behaviour rail is present',
   );
-  await artifactPage.getByRole('tab', { name: 'SPEC' }).click();
-  await artifactPage.waitForTimeout(500);
+
+  const specScrolls = await artifactPage
+    .locator('.mr-spec-box')
+    .first()
+    .evaluate((el) => {
+      const style = getComputedStyle(el);
+      return style.overflowY === 'auto' || style.overflowY === 'scroll';
+    });
+  check(specScrolls, 'room: the spec box scrolls in its own box');
+
+  // Pointing at a marker lights its row in the rail, and the other way round.
+  await artifactPage.locator('.mr-marker-dot').first().hover();
+  await artifactPage.waitForTimeout(200);
   check(
-    (await artifactPage.getByRole('tab', { name: 'SPEC' }).getAttribute('aria-selected')) ===
-      'true',
-    'room: a doc tab can be selected',
+    (await artifactPage.locator('.mr-behaviour-row-lit').count()) >= 1,
+    'room: hovering a marker lights its rail row',
   );
-  await artifactPage.screenshot({ path: join(outDir, 'room-doc-tab.png') });
+  await artifactPage.locator('.mr-behaviour-row').first().hover();
+  await artifactPage.waitForTimeout(200);
+  check(
+    (await artifactPage.locator('.mr-marker-lit').count()) >= 1,
+    'room: hovering a rail row lights its marker',
+  );
+
+  // The device picker switches the frame.
+  const frameKind = () => artifactPage.locator('.mr-frame').first().getAttribute('data-frame');
+  const beforeFrame = await frameKind();
+  await artifactPage.getByText('sp 390×844', { exact: true }).click();
+  await artifactPage.waitForTimeout(300);
+  const afterFrame = await frameKind();
+  check(
+    beforeFrame !== afterFrame && afterFrame === 'phone',
+    `room: the device picker switches the frame (${beforeFrame} → ${afterFrame})`,
+  );
+  await artifactPage.screenshot({ path: join(outDir, 'room-surface.png') });
 
   check(
     artifactErrors.length === 0,
@@ -524,8 +553,8 @@ try {
       'flow: the preview links to the room',
     );
     check(
-      (await flowDrawer.getByRole('tab', { name: 'Session' }).count()) === 0,
-      'flow: the preview has no session tab',
+      (await flowDrawer.locator('.mr-rail').count()) >= 1,
+      'flow: the preview shows the room rail',
     );
     await flowPage.screenshot({ path: join(outDir, 'preview-open.png') });
     await flowPage.keyboard.press('Escape');
@@ -577,8 +606,8 @@ try {
       flowPage.url(),
     );
     check(
-      (await gridDrawer.getByRole('tab', { name: 'Artifact' }).count()) === 1,
-      'grid: the preview shows the artifact tab',
+      (await gridDrawer.locator('.mr-rail').count()) >= 1,
+      'grid: the preview shows the room rail',
     );
     await flowPage.keyboard.press('Escape');
     await flowPage.waitForTimeout(400);
@@ -624,57 +653,6 @@ try {
         .getAttribute('aria-selected')) === 'true',
       'persist: the user tab is still selected',
     );
-
-    // A doc the agent changes after you have read it shows a diff: read BRIEF
-    // (that becomes the baseline), change it on disk, and wait for the watcher.
-    await flowPage.goto(`${flowUrl}/rooms/login`, { waitUntil: 'networkidle' });
-    await flowPage.waitForTimeout(400);
-    await flowPage.getByRole('tab', { name: 'BRIEF' }).click();
-    // Wait for the doc to render: that is also when the baseline is written.
-    await flowPage.getByRole('heading', { name: 'login' }).waitFor({ timeout: 5000 });
-    await writeFile(
-      join(fixture, 'rooms', 'login', 'BRIEF.md'),
-      '---\ntitle: Login\napp: user\nnext: top\ntags: [auth]\n---\n# login\n\nA line the agent added.\n',
-    );
-    await flowPage
-      .getByText(/since you last looked/)
-      .first()
-      .waitFor({ state: 'visible', timeout: 8000 })
-      .catch(() => undefined);
-    check(
-      (await flowPage.getByText(/since you last looked/).count()) >= 1,
-      'docs: a change after you read a doc shows a diff',
-    );
-    await flowPage.getByText('diff', { exact: true }).click();
-    await flowPage.waitForTimeout(300);
-    check((await flowPage.locator('.mr-diff-line').count()) > 0, 'docs: the diff renders lines');
-    await flowPage.screenshot({ path: join(outDir, 'doc-diff.png') });
-    await flowPage.getByRole('button', { name: 'Seen' }).click();
-    await flowPage.waitForTimeout(300);
-    check(
-      (await flowPage.getByText(/since you last looked/).count()) === 0,
-      'docs: Seen clears the diff',
-    );
-
-    // A change while you are looking at another tab lights that tab's dot; opening
-    // the tab clears it. The change stream is the server's, so nothing polls.
-    await flowPage.getByRole('tab', { name: 'Artifact' }).click();
-    await flowPage.waitForTimeout(300);
-    await writeFile(
-      join(fixture, 'rooms', 'login', 'BRIEF.md'),
-      '---\ntitle: Login\napp: user\nnext: top\ntags: [auth]\n---\n# login\n\nAnother line.\n',
-    );
-    const briefDot = flowPage.getByRole('tab', { name: 'BRIEF' }).locator('.mr-tab-dot');
-    await briefDot.waitFor({ state: 'visible', timeout: 8000 }).catch(() => undefined);
-    check((await briefDot.count()) === 1, 'tabs: a change to another tab lights its dot');
-    await flowPage.getByRole('tab', { name: 'BRIEF' }).click();
-    await flowPage.waitForTimeout(300);
-    check((await briefDot.count()) === 0, 'tabs: opening the tab clears its dot');
-
-    await writeFile(join(fixture, 'rooms', 'login', 'index.html'), '<h1>Login</h1>\n');
-    const artifactDot = flowPage.getByRole('tab', { name: 'Artifact' }).locator('.mr-tab-dot');
-    await artifactDot.waitFor({ state: 'visible', timeout: 8000 }).catch(() => undefined);
-    check((await artifactDot.count()) === 1, 'tabs: a change to the artifact lights its dot');
 
     // The artifact's own link walks to the next room's screen, in the preview.
     // Written after the dashboard checks so no thumbnail render disturbs them.

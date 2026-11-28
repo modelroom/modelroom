@@ -7,8 +7,9 @@ tags: []
 ---
 # {{room}}
 
-Why does this room exist? Who is it for, and what has to be true for it to be worth
-building? Keep the priorities and the things you are deliberately not doing.
+This room is a **mock** — convincing enough to decide in, not the real thing. Why does it
+exist? Who is it for, and what has to be true for it to be worth building? Keep the
+priorities and the things you are deliberately not doing.
 
 - **For:**
 - **Because:**

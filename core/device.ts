@@ -7,12 +7,17 @@
 // this file for the same resolved spec, so a snapshot is never rendered at one
 // device and compared at another.
 
+/** How the tool UI draws a device: a CSS frame, or a plain border. */
+export type FrameKind = 'browser' | 'phone' | 'tablet' | 'none';
+
 export interface DeviceSpec {
   /** CSS pixels, portrait orientation. */
   width: number;
   height: number;
   /** Render the device sideways: width and height swap at resolve time. */
   rotated?: boolean;
+  /** How the preview draws this device. Inferred from size when absent. */
+  frame?: FrameKind;
 }
 
 export interface ResolvedDevice {
@@ -20,6 +25,16 @@ export interface ResolvedDevice {
   width: number;
   height: number;
   rotated: boolean;
+  frame: FrameKind;
+}
+
+const FRAME_KINDS: readonly FrameKind[] = ['browser', 'phone', 'tablet', 'none'];
+
+/** The frame a device gets when it does not name one. */
+export function frameFor(width: number): FrameKind {
+  if (width <= 480) return 'phone';
+  if (width <= 1100) return 'tablet';
+  return 'browser';
 }
 
 export const BUILTIN_DEVICES = {
@@ -41,11 +56,20 @@ const NAME = /^[a-z0-9][a-z0-9_-]*$/i;
 /** A valid spec, or `null` when the entry cannot describe a screen. */
 function specOf(value: unknown): DeviceSpec | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-  const { width, height, rotated } = value as Record<string, unknown>;
+  const { width, height, rotated, frame } = value as Record<string, unknown>;
   if (typeof width !== 'number' || !Number.isFinite(width) || width <= 0) return null;
   if (typeof height !== 'number' || !Number.isFinite(height) || height <= 0) return null;
   if (rotated !== undefined && typeof rotated !== 'boolean') return null;
-  return { width: Math.round(width), height: Math.round(height), rotated: rotated === true };
+  const spec: DeviceSpec = {
+    width: Math.round(width),
+    height: Math.round(height),
+    rotated: rotated === true,
+  };
+  // A frame we do not recognise is dropped, not fatal: the size still resolves.
+  if (typeof frame === 'string' && (FRAME_KINDS as readonly string[]).includes(frame)) {
+    spec.frame = frame as FrameKind;
+  }
+  return spec;
 }
 
 /**
@@ -92,6 +116,9 @@ export function resolveDevice(
     width: rotated ? spec.height : spec.width,
     height: rotated ? spec.width : spec.height,
     rotated,
+    // The frame describes the device's shape, so it follows the portrait width,
+    // not the swapped one: a rotated phone is still a phone.
+    frame: spec.frame ?? frameFor(spec.width),
   };
 }
 

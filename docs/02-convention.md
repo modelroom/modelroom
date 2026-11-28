@@ -57,6 +57,38 @@ This is enforceable rather than aspirational: an agent working in the design lay
 denied access outside it (for example, OpenCode `permissions` with
 `external_directory: deny` and write rules limited to `rooms/*`).
 
+## Behaviour as callouts
+
+`BEHAVIOUR.md` is still gherkin, but a promise can be **anchored to the artifact**. A tag
+line carries an optional `part` and an optional quoted callout:
+
+```gherkin
+@sign-in-1 part=submit "Checks the details and signs in"
+Scenario: correct credentials
+  Given the sign-in screen is open
+  When the person submits a valid email and password
+  Then the screen reports success and leaves for the next room
+```
+
+- `<id>` is the promise id (`@verb-1`); it stays in English whatever the prose language.
+- `part=<name>` names a `data-part="<name>"` in the room's artifact. The tool draws a
+  numbered marker on that element, with the callout as a speech bubble.
+- `"<callout>"` is a short sentence for the bubble (single or double quotes work). Both
+  `part` and the callout are optional: a promise with no `part` is still listed, and draws
+  no marker.
+
+The artifact marks the element a promise is about:
+
+```html
+<button data-part="submit">Sign in</button>
+```
+
+`data-part` never changes how the artifact looks or renders; it is metadata the agent adds
+so a promise can point at an element without coordinates. Its value is a lowercase slug
+(`^[a-z][a-z0-9-]*$`). `modelroom check` warns when a promise's `part` has no matching
+`data-part` and when two elements share one, and fails on a name that is not a slug. A
+callout is anchored by name, not by position, so it survives a layout change.
+
 ## The artifact
 
 - **Self-contained means no network and no build step.** It is going to be handed to

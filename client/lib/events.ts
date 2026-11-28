@@ -9,16 +9,8 @@ export const SERVER_EVENTS = [
   'hello', // sent directly rather than through broadcast, on connect
   'status',
   'change',
-  'chat-start',
-  'chat',
-  'chat-parts',
-  'chat-ask',
-  'chat-ask-done',
-  'chat-done',
   'render-start',
   'render-done',
-  'doc-saved',
-  'settings',
   'update', // the answer to the one registry check, when it lands
 ] as const;
 

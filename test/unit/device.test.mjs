@@ -16,12 +16,14 @@ test('the built-in devices are a phone, a tablet and a desktop, with a height', 
     width: 390,
     height: 844,
     rotated: false,
+    frame: 'phone',
   });
   assert.deepEqual(resolveDevice(undefined, 'pc'), {
     name: 'pc',
     width: 1280,
     height: 800,
     rotated: false,
+    frame: 'browser',
   });
   // No name, or one that does not exist, resolves to the default.
   assert.equal(resolveDevice(undefined).name, DEFAULT_DEVICE);
@@ -53,6 +55,7 @@ test('a rotated device swaps its width and height', () => {
     width: 768,
     height: 1024,
     rotated: true,
+    frame: 'tablet',
   });
 });
 

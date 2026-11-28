@@ -16,6 +16,7 @@ import {
   type FrontmatterValue,
 } from './frontmatter.ts';
 import { resolveDeviceName, type DeviceRegistry } from './device.ts';
+import { parseBehaviour, type BehaviourPromise } from './behaviour.ts';
 
 const isRoomName = (s: unknown): s is string =>
   typeof s === 'string' && /^[a-z0-9][a-z0-9._-]*$/i.test(s) && !s.startsWith('.');
@@ -73,6 +74,8 @@ export interface RoomInfo {
   thumbStale: boolean;
   artifactUrl: string;
   thumbUrl: string | null;
+  /** The promises `BEHAVIOUR.md` declares, parsed once. */
+  behaviours: BehaviourPromise[];
   behaviourIds: string[];
   bodyText: string;
 }
@@ -225,10 +228,10 @@ export async function roomInfo(cfg: RoomsConfig, name: string): Promise<RoomInfo
   }
 
   const brief = docs.find((d) => d.name === cfg.docs[0])?.text ?? null;
+  // The behaviour text is the doc named `BEHAVIOUR.md`; the parser is
+  // `core/behaviour.ts`, and the callouts the room UI draws come from it.
   const behaviour = docs.find((d) => d.name === 'BEHAVIOUR.md')?.text ?? null;
-  const ids = behaviour
-    ? [...behaviour.matchAll(/@([a-z][a-z0-9-]*-\d+)/gi)].map((m) => m[1] as string)
-    : [];
+  const behaviours = parseBehaviour(behaviour);
 
   const fields = mergeFrontmatter(docs);
   const title =
@@ -282,7 +285,8 @@ export async function roomInfo(cfg: RoomsConfig, name: string): Promise<RoomInfo
       ),
     artifactUrl: `/files/${cfg.rooms}/${name}/${cfg.artifact}`,
     thumbUrl: thumb?.exists ? `/files/${cfg.rooms}/${name}/${png}` : null,
-    behaviourIds: [...new Set(ids)],
+    behaviours,
+    behaviourIds: behaviours.map((b) => b.id),
     bodyText: docs.map((d) => d.body).join('\n\n'),
   };
 }

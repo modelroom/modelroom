@@ -44,7 +44,9 @@ just the markup.
 - `design.css`, `vendor/` — the shared copy of those tokens and components; a room links them.
 - `BRIEF.md` — why the room exists.
 - `SPEC.md` — what the picture cannot show (devices, states, constraints).
-- `BEHAVIOUR.md` — what the screen promises, each promise by id (`@checkout-1`).
+- `BEHAVIOUR.md` — what the screen promises, each promise by id (`@checkout-1`). A promise
+  may name a `part` (`@checkout-1 part=submit "Saves the draft"`); the matching element in
+  `index.html` carries `data-part="submit"`, and the tool draws the callout over it.
 - `index.png` — the screen, as it was last reviewed.
 - `index.html` — the source that picture was rendered from.
 

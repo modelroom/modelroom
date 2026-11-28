@@ -36,11 +36,11 @@ import {
   type UpdateInfo,
 } from '../lib/api.ts';
 import { stamp } from '../lib/format.ts';
-import { useI18n } from '../lib/i18n.tsx';
+import { useI18n, type MessageKey } from '../lib/i18n.tsx';
 import { forgetSession, loadSession, saveSession } from '../lib/storage.ts';
 import { useServerEvent, useServerEvents } from '../hooks/useServerEvents.tsx';
 import { useUpdate } from '../hooks/useUpdate.ts';
-import { AgentStatus, ToneBadge, toneForStatus } from '../components/Status.tsx';
+import { ServerStatus, ToneBadge, toneForStatus } from '../components/Status.tsx';
 import { Icon } from '../components/Icon.tsx';
 import { ThemeToggle } from '../components/ThemeToggle.tsx';
 import { AddRoomDialog } from '../components/AddRoomDialog.tsx';
@@ -205,11 +205,6 @@ function RoomCard({
             {room.version !== null && room.version !== undefined && (
               <ToneBadge tone="outline" ff="monospace">
                 v{room.version}
-              </ToneBadge>
-            )}
-            {room.running && (
-              <ToneBadge tone="secondary" leftSection={<Icon name="loader" size={11} />}>
-                {t('common.running')}
               </ToneBadge>
             )}
           </Group>
@@ -387,10 +382,7 @@ export function DashboardApp() {
     reloadTimer.current = window.setTimeout(() => void load(), 350);
   }, [load]);
   useServerEvent('change', refreshSoon);
-  useServerEvent('chat-start', refreshSoon);
-  useServerEvent('chat-done', refreshSoon);
   useServerEvent('render-done', refreshSoon);
-  useServerEvent('doc-saved', refreshSoon);
 
   const onQuery = (value: string) => {
     setQuery(value);
@@ -538,6 +530,9 @@ export function DashboardApp() {
                 ? t('dashboard.roomsCount', { total })
                 : t('dashboard.roomsFiltered', { visible: visible.length, total })}
             </ToneBadge>
+            <ToneBadge tone="outline">
+              {t(`room.${config?.kind ?? 'mock'}` as MessageKey)}
+            </ToneBadge>
           </Group>
 
           <Box style={{ flex: 1, minWidth: 0, maxWidth: 640 }}>
@@ -563,11 +558,8 @@ export function DashboardApp() {
             >
               {t('dashboard.addRoom')}
             </Button>
-            <AgentStatus connected={connected} busy={busy} message={status?.message} />
+            <ServerStatus connected={connected} busy={busy} message={status?.message} />
             <ThemeToggle />
-            <Button component="a" href="/settings" variant="subtle" color="gray" size="compact-sm">
-              {t('common.settings')}
-            </Button>
             <Tooltip label={t('dashboard.reload')} withArrow>
               <Button
                 variant="subtle"

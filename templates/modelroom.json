@@ -5,13 +5,7 @@
   "lang": "{{lang}}",
   "artifact": "index.html",
   "docs": ["BRIEF.md", "SPEC.md", "BEHAVIOUR.md"],
+  "kind": "mock",
   "port": 4321,
-  "thumbnail": { "device": "tablet", "scale": 1 },
-  "agent": {
-    "adapter": "opencode",
-    "command": "opencode",
-    "agent": "build",
-    "model": null,
-    "standalone": true
-  }
+  "thumbnail": { "device": "tablet", "scale": 1 }
 }

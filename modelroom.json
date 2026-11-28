@@ -3,12 +3,6 @@
   "rooms": "templates/en/example/rooms",
   "artifact": "index.html",
   "docs": ["BRIEF.md", "SPEC.md", "BEHAVIOUR.md"],
-  "port": 4321,
-  "agent": {
-    "adapter": "opencode",
-    "command": "opencode",
-    "agent": "build",
-    "model": "openrouter/deepseek/deepseek-v4.1-flash",
-    "standalone": true
-  }
+  "kind": "mock",
+  "port": 4321
 }

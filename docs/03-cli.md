@@ -31,16 +31,14 @@ request description should carry.
 Starts the workspace on `127.0.0.1:4321` by default. `modelroom` alone does the same.
 
 - `/` — every room, side by side
-- `/rooms/<name>` — chat, the room's docs, the artifact
-- `/settings` — which agent to run
+- `/rooms/<name>` — the framed mock, with the callouts and the brief · spec · behaviour rail
 - `/files/<path>` — your repository, served read-only and **unmodified** (no injection)
 
 `--open` tries to open a browser; on a headless machine it is ignored.
 
 When there is a newer modelroom, `serve` says so once — after the banner, when the answer
-lands — and the dashboard and `/settings` show the same notice with the command that fits
-this project. It is a notice, never an install; see **Knowing a newer one exists** under
-`update`.
+lands — and the dashboard shows the same notice with the command that fits this project. It
+is a notice, never an install; see **Knowing a newer one exists** under `update`.
 
 ## init
 
@@ -193,7 +191,7 @@ rewrite  modelroom/rooms/checkout/SPEC.md  (2 reference(s))
     modelroom/rooms/checkout/SPEC.md:4  superseded_by: sign-in — replaced by
 ```
 
-The room's chat session moves with it. Because a running `serve` holds that session in
+The room's render record moves with it. Because a running `serve` holds that record in
 memory, `rename` refuses while a server is up; stop it first, or pass `--force`.
 
 ## remove
@@ -231,7 +229,7 @@ It is the second half of the command below.
 
 ### Knowing a newer one exists
 
-`serve` and `doctor` say so, and so do the dashboard and `/settings`:
+`serve` and `doctor` say so, and so does the dashboard:
 
 ```
   update   modelroom 0.6.0 is available — npm install --save-dev modelroom@latest && npm run modelroom update
@@ -273,6 +271,11 @@ warn  sign-in/BRIEF.md   variant        status: draft / Draft — same value, di
 ```
 
 Exit code is 1 on errors (or on warnings with `--strict`).
+
+It also reads each room's artifact for `data-part` hooks: a promise whose `part` no
+`data-part` marks is a warning, two elements sharing one is a warning, and a `data-part`
+name that is not a lowercase slug is an error. See `02-convention.md`, "Behaviour as
+callouts".
 
 ## render
 
@@ -350,7 +353,6 @@ ok   language: ja
 ok   modelroom 0.5.0 is the latest
 ok   agent instructions: modelroom/AGENTS.md
 ok   design rules: modelroom/DESIGN.md
-ok   agent command on PATH: opencode
 ok   png rendering (playwright): not installed (optional)
 ok   room checkout: docs ok
 ```
@@ -364,35 +366,32 @@ ok   room checkout: docs ok
   "state": "../.modelroom",                     // local state, relative to this file
   "lang": "ja",                                 // optional; omitted = auto. "en" | "ja"
   "artifact": "index.html",                     // the file that is the screen
-  "docs": ["BRIEF.md", "SPEC.md", "BEHAVIOUR.md"], // the only files the UI may write
+  "docs": ["BRIEF.md", "SPEC.md", "BEHAVIOUR.md"], // the room's docs
+  "kind": "mock",                               // "mock" | "prototype" | "wireframe"
   "port": 4321,
   "devices": {
-    "kiosk":  { "width": 1024, "height": 768, "rotated": false },
+    "kiosk":  { "width": 1024, "height": 768, "rotated": false, "frame": "tablet" },
     "admin":  { "width": 1280, "height": 800 },
-    "mobile": { "width": 390,  "height": 844 }
+    "mobile": { "width": 390,  "height": 844, "frame": "phone" }
   },
   "thumbnail": {
     "device": "tablet",                         // a room may name its own; see below
     "scale": 1                                  // 1 keeps the committed png small and stable
-  },
-  "agent": {
-    "adapter": "opencode",                      // "opencode" | "command"
-    "command": "opencode",
-    "agent": "build",
-    "model": null,                              // set this when your agent's default fails
-    "standalone": true,
-    "args": []                                  // adapter "command": e.g. ["-p", "{prompt}"]
   }
 }
 ```
 
-`root` is what `/files/...` and the agent's working directory see. With a new
-install that is `modelroom/`, so the design layer cannot read the application
-code. `modelroom` looks for `./modelroom.json` first (the old layout) and then
-`./modelroom/modelroom.json`; existing projects do not move.
+`root` is what `/files/...` sees. With a new install that is `modelroom/`, so the design
+layer cannot read the application code. `modelroom` looks for `./modelroom.json` first (the
+old layout) and then `./modelroom/modelroom.json`; existing projects do not move.
 
-Anything you change from `/settings` is kept locally in `.modelroom/state.json`
-(git-ignore it) — committed configuration stays in `modelroom/modelroom.json`.
+`kind` is what the layer makes; it is shown as a badge in the room and the dashboard, and it
+defaults to `mock`. `frame` is how the preview draws a device — `browser`, `phone`, `tablet`
+or `none`; without one it is inferred from the width (`<= 480` phone, `<= 1100` tablet, else
+browser). The built-ins resolve `sp` → phone, `tablet` → tablet, `pc` → browser.
+
+Local state (`.modelroom/state.json`, git-ignored) holds the render record and the last
+update check; committed configuration stays in `modelroom/modelroom.json`.
 
 ## Snapshots
 

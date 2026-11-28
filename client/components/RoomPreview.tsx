@@ -1,15 +1,16 @@
 // The dashboard's preview: a room, from the right, without leaving the list.
 //
-// It is the same tabbed surface a room shows — the artifact and the docs — minus
-// the session, and with one way out that is not a back button: "open room", which
-// goes to the detail view where editing and chat live.
+// It is the same surface a room shows — the framed mock, the callouts and the
+// rail — in `compact` form, with one way out that is not a back button: "open
+// room", which goes to the detail view. There is no chat and no editing here:
+// the browser never writes a room.
 
 import { useEffect, useState } from 'react';
 import { Box, Button, Drawer, Group, Loader, Text } from '@mantine/core';
 import { getRoom, type RoomResponse } from '../lib/api.ts';
 import { useI18n } from '../lib/i18n.tsx';
 import { Icon } from './Icon.tsx';
-import { RoomTabs } from './RoomTabs.tsx';
+import { RoomSurface } from './RoomSurface.tsx';
 import { ToneBadge, toneForStatus } from './Status.tsx';
 
 export function RoomPreview({ room, onClose }: { room: string | null; onClose: () => void }) {
@@ -82,15 +83,15 @@ export function RoomPreview({ room, onClose }: { room: string | null; onClose: (
         </Group>
       ) : (
         <Box style={{ flex: 1, minHeight: 0, display: 'flex' }}>
-          <RoomTabs
+          <RoomSurface
             key={room ?? ''}
             room={room as string}
             roomsPath={data.config.rooms}
             artifact={data.config.artifact}
             docs={data.config.docs}
             info={data.room}
-            snapshotDevice={data.room.device}
             devices={data.config.devices}
+            compact
           />
         </Box>
       )}

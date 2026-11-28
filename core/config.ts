@@ -1,7 +1,8 @@
 // modelroom — config and state
 //
-// Config (`modelroom.json`) is committed. State (`.modelroom/state.json`) is local:
-// chat sessions per room, any settings changed from the UI, and the last update check.
+// Config (`modelroom.json`) is committed. State (`.modelroom/state.json`) is
+// local: the source stamp each room's snapshot was drawn from, and the last
+// update check.
 
 import { access, readFile, writeFile, mkdir, rename } from 'node:fs/promises';
 import { constants } from 'node:fs';
@@ -14,25 +15,17 @@ import type { UpdateCache } from './update.ts';
 export type { Lang } from '../i18n/lang.ts';
 export { isLang, LANGS } from '../i18n/lang.ts';
 
-export type AdapterName = 'opencode' | 'command';
+/** What a layer makes. A room is a mock by default; the UI shows it as a badge. */
+export type Kind = 'mock' | 'prototype' | 'wireframe';
+export const KINDS: readonly Kind[] = ['mock', 'prototype', 'wireframe'];
+export const isKind = (value: unknown): value is Kind =>
+  typeof value === 'string' && (KINDS as readonly string[]).includes(value);
 
 export interface ThumbnailConfig {
   /** The device a snapshot is rendered at unless its room names another. */
   device: string;
   /** Device pixel ratio; 1 keeps the committed png small and its diff stable. */
   scale: number;
-}
-
-export interface AgentConfig {
-  adapter: AdapterName;
-  command: string;
-  /** e.g. "openrouter/deepseek/deepseek-v4.1-flash" (null = let the agent decide) */
-  model: string | null;
-  agent: string;
-  /** opencode: run with a private server (uses this process's env) */
-  standalone: boolean;
-  /** command adapter: e.g. ["-p", "{prompt}"] */
-  args: string[];
 }
 
 export interface Config {
@@ -46,7 +39,8 @@ export interface Config {
   host: string;
   /** The language of the tool UI, the CLI and the templates. */
   lang: Lang;
-  agent: AgentConfig;
+  /** What the layer makes: a mock, a prototype or a wireframe. */
+  kind: Kind;
   /** The built-in devices plus the project's own; see `core/device.ts`. */
   devices: DeviceRegistry;
   thumbnail: ThumbnailConfig;
@@ -67,8 +61,6 @@ export interface Config {
 }
 
 export interface State {
-  sessions: Record<string, string>;
-  settings: Record<string, unknown>;
   /**
    * The source stamp each room's snapshot was last drawn from, by room name
    * (`core/rooms.ts` decides what the stamp is). It lives here, and not in the
@@ -94,21 +86,14 @@ export const DEFAULTS = {
   port: 4321,
   host: '127.0.0.1',
   lang: 'en' as Lang,
-  agent: {
-    adapter: 'opencode',
-    command: 'opencode',
-    model: null,
-    agent: 'build',
-    standalone: true,
-    args: [],
-  },
+  kind: 'mock' as Kind,
   thumbnail: { device: DEFAULT_DEVICE, scale: 1 },
 } as const;
 
-type ConfigFile = Partial<Omit<Config, 'agent' | 'devices' | 'thumbnail'>> & {
-  agent?: Partial<AgentConfig>;
+type ConfigFile = Partial<Omit<Config, 'devices' | 'thumbnail' | 'kind'>> & {
   devices?: unknown;
   thumbnail?: Partial<ThumbnailConfig>;
+  kind?: unknown;
 };
 
 async function exists(path: string): Promise<boolean> {
@@ -156,7 +141,7 @@ export async function loadConfig(cwd: string = process.cwd()): Promise<Config> {
     host: file.host ?? DEFAULTS.host,
     // No `lang` in the config means auto: the environment and the OS decide.
     lang: isLang(file.lang) ? file.lang : detectLang().lang,
-    agent: { ...DEFAULTS.agent, ...file.agent } as AgentConfig,
+    kind: isKind(file.kind) ? file.kind : DEFAULTS.kind,
     devices,
     thumbnail: {
       device: isDeviceName(devices, file.thumbnail?.device)
@@ -186,8 +171,6 @@ export async function loadState(cfg: Config): Promise<State> {
   try {
     const raw = JSON.parse(await readFile(cfg.statePath, 'utf8')) as Partial<State>;
     const state: State = {
-      sessions: raw.sessions ?? {},
-      settings: raw.settings ?? {},
       // A record is only a hint: an entry that is not a number is not a stamp.
       renders: Object.fromEntries(
         Object.entries(raw.renders ?? {}).filter(([, stamp]) => typeof stamp === 'number'),
@@ -200,7 +183,7 @@ export async function loadState(cfg: Config): Promise<State> {
     }
     return state;
   } catch {
-    return { sessions: {}, settings: {}, renders: {} };
+    return { renders: {} };
   }
 }
 
@@ -209,33 +192,4 @@ export async function saveState(cfg: Config, state: State): Promise<void> {
   const tmp = cfg.statePath + '.tmp';
   await writeFile(tmp, JSON.stringify(state, null, 2) + '\n');
   await rename(tmp, cfg.statePath);
-}
-
-/** Settings the UI may change (whitelist). */
-export function applySettings(
-  cfg: Config,
-  patch: Record<string, unknown>,
-): Record<string, unknown> {
-  const applied: Record<string, unknown> = {};
-  if (typeof patch.model === 'string') {
-    cfg.agent.model = patch.model || null;
-    applied.model = cfg.agent.model;
-  }
-  if (typeof patch.agent === 'string' && patch.agent) {
-    cfg.agent.agent = patch.agent;
-    applied.agent = cfg.agent.agent;
-  }
-  if (patch.adapter === 'opencode' || patch.adapter === 'command') {
-    cfg.agent.adapter = patch.adapter;
-    applied.adapter = cfg.agent.adapter;
-  }
-  if (typeof patch.command === 'string' && patch.command) {
-    cfg.agent.command = patch.command;
-    applied.command = cfg.agent.command;
-  }
-  if (typeof patch.standalone === 'boolean') {
-    cfg.agent.standalone = patch.standalone;
-    applied.standalone = cfg.agent.standalone;
-  }
-  return applied;
 }

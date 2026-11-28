@@ -1,26 +1,18 @@
 // Everything the room UI asks of the modelroom server, typed once.
 //
-// The chat turn is the exception: it is defined once in `api/chat.ts` and shared
-// with the server, so the two sides cannot drift.
+// These shapes are written by hand and held against the server by the e2e pass.
+// `BehaviourPromise` mirrors `core/behaviour.ts`, which is the source of truth —
+// `client/` may import only `i18n/`, `api/` and itself, not `core/`.
 
-import type {
-  Ask,
-  AskAnswer,
-  AskOption,
-  AskQuestion,
-  DiffFile,
-  Part,
-  Turn,
-} from '../../api/chat.ts';
+/** How the preview draws a device: a CSS frame, or a plain border. */
+export type FrameKind = 'browser' | 'phone' | 'tablet' | 'none';
 
-export type { Ask, AskAnswer, AskOption, AskQuestion, DiffFile, Part, Turn };
-
-export interface AgentConfig {
-  adapter: string;
-  command: string;
-  agent: string;
-  model: string | null;
-  standalone: boolean;
+/** Mirrors `core/behaviour.ts#BehaviourPromise`. */
+export interface BehaviourPromise {
+  id: string;
+  part: string | null;
+  callout: string | null;
+  scenario: string | null;
 }
 
 /** One device the server can render at, resolved (rotation applied). */
@@ -29,6 +21,7 @@ export interface DeviceInfo {
   width: number;
   height: number;
   rotated: boolean;
+  frame: FrameKind;
 }
 
 export interface RoomConfig {
@@ -37,11 +30,12 @@ export interface RoomConfig {
   artifact: string;
   docs: string[];
   lang: 'en' | 'ja';
+  /** What the layer makes: `mock` | `prototype` | `wireframe`. */
+  kind: string;
   /** The project's default device and the png scale. */
   thumbnail: { device: string; scale: number };
   /** Every device the project knows: the built-ins plus its own. */
   devices: DeviceInfo[];
-  agent: AgentConfig;
 }
 
 export interface RoomInfo {
@@ -65,12 +59,13 @@ export interface RoomInfo {
   thumbStale: boolean;
   artifactUrl: string;
   thumbUrl: string | null;
+  /** The promises `BEHAVIOUR.md` declares, parsed. */
+  behaviours: BehaviourPromise[];
   behaviourIds: string[];
 }
 
 export interface RoomResponse {
   room: RoomInfo;
-  session: string | null;
   /** Every room's name: what the rename dialog checks a new name against. */
   names: string[];
   config: RoomConfig;
@@ -85,47 +80,6 @@ export interface DocResponse {
   hash: string;
   missing?: boolean;
   error?: string;
-}
-
-export interface TokenUsage {
-  input: number;
-  output: number;
-  reasoning: number;
-  cacheRead: number;
-  cacheWrite: number;
-}
-
-/** The words of a turn: what the copy button takes, and what the plain view shows. */
-export const partsText = (parts: Part[]): string =>
-  parts
-    .filter((part): part is Extract<Part, { kind: 'text' }> => part.kind === 'text')
-    .map((part) => part.text)
-    .join('\n\n');
-
-export interface SessionView {
-  available: boolean;
-  room: string;
-  session: string | null;
-  stats?: {
-    cost: number | null;
-    tokens: TokenUsage | null;
-    outcome: string | null;
-    model: string | null;
-  };
-  context?: { used: number; limit: number; pct: number } | null;
-  turns?: Turn[];
-  /** Questions the agent is blocked on right now. */
-  asks?: Ask[];
-  mcp?: Array<{ name: string; status: string; error: string | null }>;
-  skills?: string[];
-  workspace?: string | null;
-}
-
-export interface ChatResponse {
-  started: boolean;
-  reason?: string;
-  error?: string;
-  sessionId?: string;
 }
 
 async function json<T>(url: string, init?: RequestInit): Promise<T> {
@@ -146,36 +100,10 @@ export const getRoom = (room: string): Promise<RoomResponse> =>
 export const getDoc = (room: string, name: string): Promise<DocResponse> =>
   json(`/api/doc?room=${encodeURIComponent(room)}&name=${encodeURIComponent(name)}`);
 
-export const getSession = (room: string): Promise<SessionView> =>
-  json(`/api/session?room=${encodeURIComponent(room)}`);
-
-export const postChat = (room: string, prompt: string): Promise<ChatResponse> =>
-  json('/api/chat', jsonPost({ room, prompt }));
-
-export const postSession = (room: string): Promise<{ sessionId?: string; error?: string }> =>
-  json('/api/session', jsonPost({ room }));
-
-/** Answer the question the agent is blocked on, or dismiss it. */
-export const postAnswer = (
-  room: string,
-  askId: string,
-  answer: AskAnswer,
-): Promise<{ ok?: boolean; error?: string }> =>
-  json('/api/chat/answer', jsonPost({ room, askId, answer }));
-
-export const postDismiss = (
-  room: string,
-  askId: string,
-): Promise<{ ok?: boolean; error?: string }> =>
-  json('/api/chat/dismiss', jsonPost({ room, askId }));
-
 export const postRender = (
   room: string,
   device: string,
 ): Promise<{ ok?: boolean; error?: string }> => json('/api/artifact', jsonPost({ room, device }));
-
-/** `3.4%` → the width a bar should have, clamped and safe. */
-export const clampPct = (pct: number): number => Math.max(0, Math.min(100, pct));
 
 /* ── the dashboard ───────────────────────────────────────────────────────── */
 
@@ -196,8 +124,6 @@ export interface DashboardRoom {
   thumbUrl: string | null;
   behaviourIds: string[];
   fields: Record<string, unknown>;
-  /** True while an agent is running a prompt in this room. */
-  running: boolean;
 }
 
 export interface FacetValue {
@@ -252,11 +178,6 @@ export const getRooms = (): Promise<RoomsResponse> => json('/api/rooms');
 
 export const searchRooms = (q: string): Promise<{ q: string; hits: SearchHit[] }> =>
   json(`/api/search?q=${encodeURIComponent(q)}`);
-
-export const postSettings = (
-  patch: Record<string, unknown>,
-): Promise<{ applied?: Record<string, unknown>; config?: RoomConfig; error?: string }> =>
-  json('/api/settings', jsonPost(patch));
 
 /* ── room operations — add, rename, remove ────────────────────────────────── */
 

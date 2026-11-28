@@ -20,6 +20,10 @@ widths, heights and rotation live in `modelroom.json` (or the built-ins `sp`, `t
 The room's outputs are therefore the docs (`BRIEF`, `SPEC`, `BEHAVIOUR`) and the snapshot.
 The html sits between them: it produces the picture, but it is not what a review turns on.
 
+The preview the tool draws is that same screen inside a device frame, with the behaviour
+callouts over it. The callouts come from the artifact's `data-part` hooks and `BEHAVIOUR.md`,
+not from the png: the png is the screen alone.
+
 ## The decision
 
 **Commit the png. A fixed name, overwritten in place. Squash and Merge on the way in.**

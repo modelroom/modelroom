@@ -16,7 +16,6 @@ export default defineConfig({
         'server/**/*.ts',
         'core/**/*.ts',
         'i18n/**/*.ts',
-        'api/**/*.ts',
         'client/dashboard/filter.ts',
         'client/dashboard/sort.ts',
         'client/dashboard/flow.ts',
