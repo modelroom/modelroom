@@ -3,12 +3,14 @@
 // It is the one surface a room and the dashboard's preview drawer share; the
 // drawer asks for it `compact` (no make-png, tighter rail). The interaction
 // state — which promise is active, which is hovered — lives here so a marker on
-// the artifact and its row in the rail light each other up.
+// the artifact and its row in the rail light each other up, and the leader line
+// between them is drawn over both panes.
 
 import { useState } from 'react';
 import { Box } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import type { DeviceInfo, RoomInfo } from '../lib/api.ts';
+import { Connectors } from './Connectors.tsx';
 import { PreviewStage } from './PreviewStage.tsx';
 import { RoomRail } from './RoomRail.tsx';
 import { Split, SplitHandle, SplitPanel } from './Split.tsx';
@@ -85,18 +87,20 @@ export function RoomSurface({
   }
 
   return (
-    <Split
-      orientation="horizontal"
-      autoSaveId={`modelroom.surface.${compact ? 'compact' : 'full'}`}
-      style={{ flex: 1, minHeight: 0 }}
-    >
-      <SplitPanel defaultSize="68%" minSize="40%">
-        {preview}
-      </SplitPanel>
-      <SplitHandle />
-      <SplitPanel defaultSize="32%" minSize="260px">
-        {rail}
-      </SplitPanel>
-    </Split>
+    <Connectors enabled lit={active ?? hover}>
+      <Split
+        orientation="horizontal"
+        autoSaveId={`modelroom.surface.${compact ? 'compact' : 'full'}`}
+        style={{ flex: 1, minHeight: 0 }}
+      >
+        <SplitPanel defaultSize="68%" minSize="40%">
+          {preview}
+        </SplitPanel>
+        <SplitHandle />
+        <SplitPanel defaultSize="32%" minSize="260px">
+          {rail}
+        </SplitPanel>
+      </Split>
+    </Connectors>
   );
 }

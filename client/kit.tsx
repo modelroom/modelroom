@@ -6,8 +6,8 @@
 // component, and a change is still reviewable in one screenshot.
 //
 // The two sections that matter for the mock room are the device frames and the
-// callouts: a reviewer can see every frame kind and a marker with its bubble
-// without opening a room.
+// callouts: a reviewer can see every frame kind and a marker with the leader
+// line that ties it to its row, without opening a room.
 
 import { useState, type ReactNode } from 'react';
 import {
@@ -297,13 +297,17 @@ function FramesDemo() {
   );
 }
 
-/** A marker and its bubble, as the overlay draws them over the artifact. */
+/** Markers, and the leader line each one draws to its row in the rail. */
 function CalloutsDemo() {
   return (
     <Box className="mr-callout-demo">
+      <svg className="mr-connectors" aria-hidden="true">
+        <path className="mr-connector mr-connector-lit" d="M 340 35 C 300 35, 90 35, 46 35" />
+        <path className="mr-connector" d="M 340 107 C 300 107, 90 107, 46 107" />
+        <path className="mr-connector" d="M 340 179 C 300 179, 90 179, 46 179" />
+      </svg>
       <Box className="mr-marker mr-marker-lit" style={{ left: 24, top: 24 }}>
         <span className="mr-marker-dot">1</span>
-        <span className="mr-bubble">Checks the details and signs in</span>
       </Box>
       <Box className="mr-marker" style={{ left: 24, top: 96 }}>
         <span className="mr-marker-dot">2</span>

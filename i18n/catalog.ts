@@ -333,7 +333,7 @@ without asking.`,
   'kit.framesHint': 'The four frames, drawn in CSS: browser, tablet, phone, and the plain border.',
   'kit.callouts': 'Callouts',
   'kit.calloutsHint':
-    'The numbered marker and its speech bubble, as the overlay draws them over the artifact.',
+    'The numbered marker and the leader line that ties it to its row in the rail, as the room draws them over the artifact.',
   'kit.rail': 'Rail',
   'kit.railHint': 'The behaviour list and the compact spec box, side by side.',
   'kit.filter': 'Filter — the facet control',
@@ -705,7 +705,7 @@ BEHAVIOUR.md、そして artifact を置きます。artifact の png は room �
     'CSS で描く4つのフレーム: ブラウザ、タブレット、スマートフォン、そして枠線のみ。',
   'kit.callouts': 'コールアウト',
   'kit.calloutsHint':
-    '番号付きマーカーと吹き出し。オーバーレイが artifact 上に描くものと同じです。',
+    '番号付きマーカーと、レールの行へ引くリーダー線。ルームが artifact 上に描くものと同じです。',
   'kit.rail': 'レール',
   'kit.railHint': 'ふるまいリストと、小さくスクロールする仕様ボックス。',
   'kit.filter': 'フィルター — facet コントロール',

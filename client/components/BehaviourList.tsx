@@ -1,13 +1,15 @@
 // The rail's behaviour section: one row per promise, numbered to match the
-// marker the overlay draws on the artifact.
+// marker the overlay draws on the artifact, and the anchor its leader line
+// starts from.
 //
 // A promise with no `part` is still listed — it is a promise the room keeps, it
-// just points at nothing on the screen. Pointing at a row (or its marker) lights
-// the other through the state `RoomSurface` lifts.
+// just points at nothing on the screen, so it has no line. Pointing at a row (or
+// its marker) lights the other through the state `RoomSurface` lifts.
 
 import { Box, Group, Text } from '@mantine/core';
 import type { BehaviourPromise } from '../lib/api.ts';
 import { useI18n } from '../lib/i18n.tsx';
+import { useConnectors } from './Connectors.tsx';
 import { ToneBadge } from './Status.tsx';
 
 export interface BehaviourListProps {
@@ -26,6 +28,7 @@ export function BehaviourList({
   onHover,
 }: BehaviourListProps) {
   const { t } = useI18n();
+  const { setRow } = useConnectors();
 
   if (!promises.length) {
     return (
@@ -55,7 +58,9 @@ export function BehaviourList({
             onBlur={() => onHover(null)}
           >
             <Group gap="xs" wrap="nowrap" align="flex-start">
-              <span className="mr-behaviour-num">{index + 1}</span>
+              <span className="mr-behaviour-num" ref={(element) => setRow(promise.id, element)}>
+                {index + 1}
+              </span>
               <Box style={{ minWidth: 0, flex: 1, textAlign: 'left' }}>
                 <Text size="xs" fw={500} truncate>
                   {promise.scenario ?? promise.id}
