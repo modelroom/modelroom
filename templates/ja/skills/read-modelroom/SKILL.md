@@ -43,6 +43,9 @@ room は1画面です。成果物は **docs とスナップショット png** �
 - `BRIEF.md` — その room が存在する理由。
 - `SPEC.md` — 画像では見えないもの（デバイス、状態、制約）。
 - `BEHAVIOUR.md` — 画面が約束するふるまい。約束は id で参照します（`@checkout-1`）。
+  約束は `part` を名指しできます（`@checkout-1 part=submit "下書きを保存する"`）。
+  `index.html` の対応する要素が `data-part="submit"` を持ち、ツールはその上に
+  コールアウトを描きます。
 - `index.png` — 最後にレビューされた画面。
 - `index.html` — その画像を描いたソース。
 

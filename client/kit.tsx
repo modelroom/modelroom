@@ -5,9 +5,9 @@
 // the room, and it needs no build of its own: add a section below when you add a
 // component, and a change is still reviewable in one screenshot.
 //
-// The filter section is the one that matters: it renders `FacetFilter` with 1000
-// candidates, so the virtualised path and its keyboard behaviour can be tried
-// without a room that happens to have 1000 tags.
+// The two sections that matter for the mock room are the device frames and the
+// callouts: a reviewer can see every frame kind and a marker with the leader
+// line that ties it to its row, without opening a room.
 
 import { useState, type ReactNode } from 'react';
 import {
@@ -37,31 +37,21 @@ import {
   Tooltip,
 } from '@mantine/core';
 import { Markdown } from './components/Markdown.tsx';
-import { Diff } from './components/Diff.tsx';
 import { CopyButton } from '@mantine/core';
+import { BehaviourList } from './components/BehaviourList.tsx';
+import { DeviceFrame } from './components/DeviceFrame.tsx';
 import { Icon, ICON_NAMES } from './components/Icon.tsx';
 import { Split, SplitHandle, SplitPanel } from './components/Split.tsx';
 import { ToneBadge } from './components/Status.tsx';
 import { FacetFilter, SYNC_LIMIT } from './dashboard/FacetFilter.tsx';
 import { ThemeToggle } from './components/ThemeToggle.tsx';
-import { QuestionCard } from './components/QuestionCard.tsx';
 import { AddRoomDialog } from './components/AddRoomDialog.tsx';
 import { RenameRoomDialog } from './components/RenameRoomDialog.tsx';
 import { DeleteRoomDialog } from './components/DeleteRoomDialog.tsx';
-import { UpdateBadge, UpdateCard } from './components/UpdateNotice.tsx';
-import type { Ask, Facet, RoomInfo, UpdateInfo } from './lib/api.ts';
+import { UpdateBadge } from './components/UpdateNotice.tsx';
+import type { BehaviourPromise, DeviceInfo, Facet, RoomInfo, UpdateInfo } from './lib/api.ts';
 import { useI18n } from './lib/i18n.tsx';
 import { renderDoc } from './lib/markdown.ts';
-
-const SAMPLE_CHAT = `The sign-in room is **two states**, not one:
-
-- \`idle\` — the form, the primary action disabled until both fields are filled.
-- \`error\` — the same form, with one plain sentence above it.
-
-\`\`\`ts
-export type SignInState = 'idle' | 'submitting' | 'error';
-\`\`\`
-`;
 
 const SAMPLE_DOC = `# Spec
 
@@ -75,30 +65,45 @@ What the artifact cannot show.
 > A statement lives in one file.
 `;
 
-/** The doc diff: a change with its context, and a second one further down. */
-const DIFF_BEFORE = `# Spec
+const SAMPLE_BEHAVIOUR: BehaviourPromise[] = [
+  {
+    id: 'sign-in-1',
+    part: 'submit',
+    callout: 'Checks the details and signs in',
+    scenario: 'correct credentials',
+  },
+  {
+    id: 'sign-in-2',
+    part: 'email',
+    callout: 'Explains in one sentence why not',
+    scenario: 'wrong credentials',
+  },
+  { id: 'sign-in-3', part: null, callout: null, scenario: 'the screen opens focused' },
+];
 
-The form has two states.
+const FRAME_DEVICES: DeviceInfo[] = [
+  { name: 'pc', width: 520, height: 300, rotated: false, frame: 'browser' },
+  { name: 'tablet', width: 380, height: 300, rotated: false, frame: 'tablet' },
+  { name: 'sp', width: 200, height: 380, rotated: false, frame: 'phone' },
+  { name: 'none', width: 300, height: 200, rotated: false, frame: 'none' },
+];
 
-| Key | Value |
-| --- | --- |
-| device | phone 390 |
-| states | idle |
-
-> A statement lives in one file.
-`;
-
-const DIFF_AFTER = `# Spec
-
-The form has three states.
-
-| Key | Value |
-| --- | --- |
-| device | tablet 1024 |
-| states | idle, error |
-
-> A statement lives in one file.
-`;
+function Screen({ label }: { label: string }) {
+  return (
+    <Box
+      style={{
+        height: '100%',
+        display: 'grid',
+        placeItems: 'center',
+        background: 'linear-gradient(160deg, #faf9f7, #eceae6)',
+        color: '#1c1917',
+        fontFamily: 'system-ui, sans-serif',
+      }}
+    >
+      <Text size="sm">{label}</Text>
+    </Box>
+  );
+}
 
 /** 1000 candidates: one past the point where the control virtualises. */
 const BIG_FACET: Facet = {
@@ -133,30 +138,6 @@ const SINGLE_FACET: Facet = {
   ],
 };
 
-/** What the chat docks above the composer while an agent waits for an answer. */
-const SAMPLE_ASK: Ask = {
-  id: 'frm_sample',
-  title: 'Questions',
-  questions: [
-    {
-      key: 'q0',
-      header: 'Spacing',
-      question: 'Which spacing scale should the sign-in screen use?',
-      options: [
-        { label: 'Compact (Recommended)', description: 'Tighter gaps, an 8px rhythm' },
-        { label: 'Airy', description: 'More whitespace, a 16px rhythm' },
-      ],
-    },
-    {
-      key: 'q1',
-      header: 'States',
-      question: 'Which states should the room cover?',
-      multiple: true,
-      options: [{ label: 'Loading' }, { label: 'Error' }, { label: 'Empty' }],
-    },
-  ],
-};
-
 const SAMPLE_ROOM: RoomInfo = {
   name: 'checkout',
   title: 'Checkout',
@@ -175,12 +156,13 @@ const SAMPLE_ROOM: RoomInfo = {
   thumbStale: false,
   artifactUrl: '/files/rooms/checkout/index.html',
   thumbUrl: '/files/rooms/checkout/index.png',
-  behaviourIds: ['@verb-1'],
+  behaviours: SAMPLE_BEHAVIOUR,
+  behaviourIds: SAMPLE_BEHAVIOUR.map((promise) => promise.id),
 };
 
 const SAMPLE_NAMES = ['checkout', 'sign-in', 'cart'];
 
-/** The update notice, in each state it can be in. */
+/** The update notice, in the one state it can be in now. */
 const SAMPLE_UPDATE: UpdateInfo = {
   current: '0.5.0',
   latest: '0.6.0',
@@ -189,36 +171,6 @@ const SAMPLE_UPDATE: UpdateInfo = {
   enabled: true,
   command: 'npm install --save-dev modelroom@latest && npm run modelroom update',
 };
-
-const SAMPLE_CURRENT: UpdateInfo = {
-  ...SAMPLE_UPDATE,
-  current: '0.6.0',
-  latest: '0.6.0',
-  available: false,
-};
-
-const SAMPLE_OFF: UpdateInfo = { ...SAMPLE_CURRENT, latest: null, enabled: false };
-
-function UpdateDemo() {
-  return (
-    <Stack gap="md">
-      <Group gap="xs" align="center">
-        <UpdateBadge update={SAMPLE_UPDATE} />
-        <UpdateBadge update={SAMPLE_CURRENT} />
-        <Text size="xs" c="dimmed">
-          only the first one exists — the second says nothing
-        </Text>
-      </Group>
-      <SimpleGrid cols={{ base: 1, md: 2 }}>
-        <UpdateCard update={SAMPLE_UPDATE} />
-        <Stack gap="md">
-          <UpdateCard update={SAMPLE_CURRENT} />
-          <UpdateCard update={SAMPLE_OFF} />
-        </Stack>
-      </SimpleGrid>
-    </Stack>
-  );
-}
 
 function DialogsDemo() {
   const { t } = useI18n();
@@ -301,43 +253,98 @@ function FacetDemo() {
         <FacetFilter facet={SMALL_FACET} selected={small} onChange={setSmall} />
         <FacetFilter facet={SINGLE_FACET} selected={single} onChange={setSingle} />
       </Group>
-
-      <Stack gap={4}>
-        <Text size="xs" c="dimmed">
-          What the dashboard writes to the URL:
-        </Text>
-        <Code block>
-          {[
-            big.length ? `f.component=${big.join('|')}` : null,
-            small.length ? `f.tags=${small.join('|')}` : null,
-            single.length ? `f.status=${single.join('|')}` : null,
-          ]
-            .filter(Boolean)
-            .join('\n') || '(no filters)'}
-        </Code>
-      </Stack>
     </Stack>
   );
 }
 
 function SegmentedDemo() {
   const { t } = useI18n();
-  const [value, setValue] = useState('preview');
+  const [value, setValue] = useState('one');
   return (
     <Group gap="md" align="center">
       <SegmentedControl
         size="xs"
         value={value}
         onChange={setValue}
-        aria-label={t('docs.viewMode')}
+        aria-label={t('preview.device')}
         data={[
-          { value: 'preview', label: t('common.preview') },
-          { value: 'diff', label: t('docs.diff') },
+          { value: 'one', label: t('preview.device') },
+          { value: 'two', label: t('preview.frame') },
+          { value: 'three', label: t('preview.fit') },
         ]}
       />
       <Text size="xs" c="dimmed" ff="monospace">
         value: {value}
       </Text>
+    </Group>
+  );
+}
+
+function FramesDemo() {
+  return (
+    <Group align="flex-start" gap="xl" wrap="wrap">
+      {FRAME_DEVICES.map((device) => (
+        <Stack key={device.name} gap={4} align="center">
+          <DeviceFrame device={device} frame scale={1} height={device.height}>
+            <Screen label={device.name} />
+          </DeviceFrame>
+          <Text size="xs" c="dimmed" ff="monospace">
+            {device.frame}
+          </Text>
+        </Stack>
+      ))}
+    </Group>
+  );
+}
+
+/** Markers, and the leader line each one draws to its row in the rail. */
+function CalloutsDemo() {
+  return (
+    <Box className="mr-callout-demo">
+      <svg className="mr-connectors" aria-hidden="true">
+        <path className="mr-connector mr-connector-lit" d="M 340 35 C 300 35, 90 35, 46 35" />
+        <path className="mr-connector" d="M 340 107 C 300 107, 90 107, 46 107" />
+        <path className="mr-connector" d="M 340 179 C 300 179, 90 179, 46 179" />
+      </svg>
+      <Box className="mr-marker mr-marker-lit" style={{ left: 24, top: 24 }}>
+        <span className="mr-marker-dot">1</span>
+      </Box>
+      <Box className="mr-marker" style={{ left: 24, top: 96 }}>
+        <span className="mr-marker-dot">2</span>
+      </Box>
+      <Box className="mr-marker" style={{ left: 24, top: 168 }}>
+        <span className="mr-marker-dot">3</span>
+      </Box>
+    </Box>
+  );
+}
+
+function RailDemo() {
+  const { t } = useI18n();
+  const [active, setActive] = useState<string | null>(null);
+  const [hover, setHover] = useState<string | null>(null);
+  return (
+    <Group align="flex-start" gap="lg" wrap="wrap">
+      <Card withBorder radius="md" padding="sm" w={280}>
+        <Text size="xs" fw={600} tt="uppercase" c="dimmed" mb={6}>
+          {t('behaviour.title')}
+        </Text>
+        <BehaviourList
+          promises={SAMPLE_BEHAVIOUR}
+          active={active}
+          hover={hover}
+          onActivate={setActive}
+          onHover={setHover}
+        />
+      </Card>
+      <Card withBorder radius="md" padding="sm" w={280}>
+        <Text size="xs" fw={600} tt="uppercase" c="dimmed" mb={6}>
+          {t('spec.title')}
+        </Text>
+        <Box className="mr-spec-box" tabIndex={0}>
+          <Markdown source={SAMPLE_DOC} render={renderDoc} />
+        </Box>
+      </Card>
     </Group>
   );
 }
@@ -360,6 +367,18 @@ export function Kit() {
       </Group>
 
       <Stack gap="lg">
+        <Section title={t('kit.frames')} hint={t('kit.framesHint')}>
+          <FramesDemo />
+        </Section>
+
+        <Section title={t('kit.callouts')} hint={t('kit.calloutsHint')}>
+          <CalloutsDemo />
+        </Section>
+
+        <Section title={t('kit.rail')} hint={t('kit.railHint')}>
+          <RailDemo />
+        </Section>
+
         <Section title={t('kit.filter')} hint={t('kit.filterHint')}>
           <FacetDemo />
         </Section>
@@ -418,8 +437,8 @@ export function Kit() {
                   <Icon name="refresh" size={16} />
                 </ActionIcon>
               </Tooltip>
-              <Tooltip label={t('room.session')} withArrow>
-                <ActionIcon variant="light" color="gray" size="md" aria-label={t('room.session')}>
+              <Tooltip label={t('common.preview')} withArrow>
+                <ActionIcon variant="light" color="gray" size="md" aria-label={t('common.preview')}>
                   <Icon name="panel-right" size={16} />
                 </ActionIcon>
               </Tooltip>
@@ -464,7 +483,7 @@ export function Kit() {
               borderRadius: 'var(--mantine-radius-lg)',
             }}
           >
-            <Markdown source={SAMPLE_CHAT} />
+            <Markdown source={SAMPLE_DOC} />
           </Box>
         </Section>
 
@@ -481,39 +500,26 @@ export function Kit() {
           </Box>
         </Section>
 
-        <Section title={t('kit.diff')} hint={t('kit.diffHint')}>
-          <Box
-            maw={672}
-            style={{
-              border: '1px solid var(--mantine-color-default-border)',
-              borderRadius: 'var(--mantine-radius-md)',
-              overflow: 'hidden',
-            }}
-          >
-            <Diff before={DIFF_BEFORE} after={DIFF_AFTER} />
-          </Box>
-        </Section>
-
         <Section title={t('kit.formControls')} hint={t('kit.formHint')}>
           <SimpleGrid cols={{ base: 1, sm: 2 }} maw={672}>
             <TextInput
-              label={t('settings.command')}
-              placeholder="opencode"
-              defaultValue="opencode"
+              label={t('dashboard.roomTitle')}
+              placeholder="Sign in"
               size="sm"
               styles={{ input: { fontFamily: 'var(--mr-mono)' } }}
             />
             <Select
-              label={t('settings.model')}
-              defaultValue="default"
+              label={t('preview.device')}
+              defaultValue="tablet"
               size="sm"
               data={[
-                { value: 'default', label: 'let the agent decide' },
-                { value: 'fast', label: 'fast' },
+                { value: 'sp', label: 'sp 390×844' },
+                { value: 'tablet', label: 'tablet 1024×768' },
+                { value: 'pc', label: 'pc 1280×800' },
               ]}
             />
             <MultiSelect
-              label={t('kit.tags')}
+              label={t('brief.tags')}
               size="sm"
               data={['auth', 'form', 'error']}
               defaultValue={['auth']}
@@ -522,12 +528,6 @@ export function Kit() {
             />
             <Checkbox label={t('dashboard.archived', { count: 2 })} defaultChecked />
           </SimpleGrid>
-        </Section>
-
-        <Section title={t('kit.ask')} hint={t('kit.askHint')}>
-          <Box maw={448}>
-            <QuestionCard ask={SAMPLE_ASK} onSubmit={() => undefined} onDismiss={() => undefined} />
-          </Box>
         </Section>
 
         <Section title={t('kit.card')} hint={t('kit.cardHint')}>
@@ -547,7 +547,12 @@ export function Kit() {
         </Section>
 
         <Section title={t('kit.update')} hint={t('kit.updateHint')}>
-          <UpdateDemo />
+          <Group gap="xs" align="center">
+            <UpdateBadge update={SAMPLE_UPDATE} />
+            <Text size="xs" c="dimmed">
+              the notice only exists when there is an update — click it
+            </Text>
+          </Group>
         </Section>
 
         <Section title={t('kit.split')} hint={t('kit.splitHint')}>
@@ -560,6 +565,14 @@ export function Kit() {
               borderRadius: 'var(--mantine-radius-md)',
             }}
           >
+            <SplitPanel defaultSize="68%" minSize="15%">
+              <Box h="100%" style={{ display: 'grid', placeItems: 'center' }}>
+                <Text size="xs" c="dimmed">
+                  preview
+                </Text>
+              </Box>
+            </SplitPanel>
+            <SplitHandle withHandle />
             <SplitPanel defaultSize="32%" minSize="15%">
               <Box
                 h="100%"
@@ -570,15 +583,7 @@ export function Kit() {
                 }}
               >
                 <Text size="xs" c="dimmed">
-                  chat
-                </Text>
-              </Box>
-            </SplitPanel>
-            <SplitHandle withHandle />
-            <SplitPanel defaultSize="68%" minSize="15%">
-              <Box h="100%" style={{ display: 'grid', placeItems: 'center' }}>
-                <Text size="xs" c="dimmed">
-                  artifact · docs · session
+                  brief · spec · behaviour
                 </Text>
               </Box>
             </SplitPanel>

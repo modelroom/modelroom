@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DEFAULTS, applySettings, loadConfig, loadState, saveState } from '../../core/config.ts';
+import { DEFAULTS, loadConfig, loadState, saveState } from '../../core/config.ts';
 
 async function fixture(files = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'mr-config-'));
@@ -22,8 +22,7 @@ test('defaults are used when modelroom.json is missing', async () => {
     assert.equal(cfg.artifact, 'index.html');
     assert.deepEqual(cfg.docs, ['BRIEF.md', 'SPEC.md', 'BEHAVIOUR.md']);
     assert.equal(cfg.port, 4321);
-    assert.equal(cfg.agent.adapter, 'opencode');
-    assert.equal(cfg.agent.model, null);
+    assert.equal(cfg.kind, 'mock');
     assert.equal(cfg.statePath, join(dir, '.modelroom', 'state.json'));
   } finally {
     await rm(dir, { recursive: true, force: true });
@@ -113,28 +112,28 @@ test('an unknown or missing language becomes auto (a detected shipped language)'
   }
 });
 
-test('modelroom.json overrides defaults, and agent values merge one by one', async () => {
+test('modelroom.json overrides defaults, and kind is validated', async () => {
   const dir = await fixture({
     'modelroom.json': JSON.stringify({
       root: '.',
       rooms: 'screens',
       port: 5000,
       docs: ['BRIEF.md'],
-      agent: { adapter: 'command', command: 'claude', model: 'sonnet' },
+      kind: 'prototype',
     }),
   });
+  const bad = await fixture({ 'modelroom.json': JSON.stringify({ kind: 'hologram' }) });
   try {
     const cfg = await loadConfig(dir);
     assert.equal(cfg.roomsDir, join(dir, 'screens'));
     assert.equal(cfg.port, 5000);
     assert.deepEqual(cfg.docs, ['BRIEF.md']);
-    assert.equal(cfg.agent.adapter, 'command');
-    assert.equal(cfg.agent.command, 'claude');
-    assert.equal(cfg.agent.model, 'sonnet');
-    assert.equal(cfg.agent.agent, DEFAULTS.agent.agent); // untouched default
-    assert.deepEqual(cfg.agent.args, []);
+    assert.equal(cfg.kind, 'prototype');
+    // An unknown value falls back to the default rather than failing the load.
+    assert.equal((await loadConfig(bad)).kind, DEFAULTS.kind);
   } finally {
     await rm(dir, { recursive: true, force: true });
+    await rm(bad, { recursive: true, force: true });
   }
 });
 
@@ -149,67 +148,26 @@ test('a broken config file falls back to defaults', async () => {
   }
 });
 
-test('applySettings accepts only the whitelisted shape', async () => {
-  const dir = await fixture();
-  try {
-    const cfg = await loadConfig(dir);
-    const applied = applySettings(cfg, {
-      model: 'openrouter/x',
-      agent: 'plan',
-      adapter: 'command',
-      command: 'codex',
-      standalone: false,
-    });
-    assert.deepEqual(applied, {
-      model: 'openrouter/x',
-      agent: 'plan',
-      adapter: 'command',
-      command: 'codex',
-      standalone: false,
-    });
-    assert.equal(cfg.agent.model, 'openrouter/x');
-    assert.equal(cfg.agent.standalone, false);
-
-    const rejected = applySettings(cfg, { adapter: 'nope', command: '', model: 42 });
-    assert.deepEqual(rejected, {});
-    assert.equal(cfg.agent.adapter, 'command');
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
-
 test('state round-trips and missing state reads as empty', async () => {
   const dir = await fixture();
   try {
     const cfg = await loadConfig(dir);
-    assert.deepEqual(await loadState(cfg), { sessions: {}, settings: {}, renders: {} });
+    assert.deepEqual(await loadState(cfg), { renders: {} });
 
-    await saveState(cfg, {
-      sessions: { 'sign-in': 'ses_1' },
-      settings: { theme: 'dark' },
-      renders: { 'sign-in': 1_700_000_000_000 },
-    });
-    assert.deepEqual(await loadState(cfg), {
-      sessions: { 'sign-in': 'ses_1' },
-      settings: { theme: 'dark' },
-      renders: { 'sign-in': 1_700_000_000_000 },
-    });
+    await saveState(cfg, { renders: { 'sign-in': 1_700_000_000_000 } });
+    assert.deepEqual(await loadState(cfg), { renders: { 'sign-in': 1_700_000_000_000 } });
 
     // The render record maps a room to a stamp: anything else in there is not
     // one, and is dropped rather than trusted.
     await writeFile(
       join(dir, '.modelroom', 'state.json'),
-      JSON.stringify({
-        sessions: {},
-        settings: {},
-        renders: { ok: 12, 'not-a-number': 'soon', nested: { at: 1 } },
-      }),
+      JSON.stringify({ renders: { ok: 12, 'not-a-number': 'soon', nested: { at: 1 } } }),
     );
     assert.deepEqual((await loadState(cfg)).renders, { ok: 12 });
 
     // A state file written before the record existed still reads.
-    await writeFile(join(dir, '.modelroom', 'state.json'), JSON.stringify({ sessions: {} }));
-    assert.deepEqual(await loadState(cfg), { sessions: {}, settings: {}, renders: {} });
+    await writeFile(join(dir, '.modelroom', 'state.json'), JSON.stringify({}));
+    assert.deepEqual(await loadState(cfg), { renders: {} });
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

@@ -8,12 +8,14 @@
 
 **A full-scale model room for UI — convincing, not yet real.**
 
-modelroom is a workspace for designing screens with coding agents. Each screen is a **room**:
-a reason (`BRIEF.md`), an invisible spec (`SPEC.md`), a set of promises (`BEHAVIOUR.md`) and the
-artifact (`index.html`) — kept apart, side by side, on one page.
+modelroom is a workspace for designing **mocks** of screens with coding agents. Each screen is a
+**room**: a reason (`BRIEF.md`), an invisible spec (`SPEC.md`), a set of promises
+(`BEHAVIOUR.md`) and the artifact (`index.html`) — kept apart, side by side, on one page.
 
-It is agent-agnostic. Bring OpenCode, Claude Code, Codex, or any CLI. modelroom bundles no model
-and no chat product: it gives your agent a place to work, and gives you a place to look.
+A room is a mock, and the tool shows it as one: the artifact is drawn inside a device frame,
+and the promises are callouts pinned to the elements they are about. It is agent-agnostic —
+bring OpenCode, Claude Code, Codex, or any CLI. modelroom bundles no model and no chat
+product: it gives your agent a place to work, and gives you a place to look.
 
 ![The dashboard: every room with its snapshot, narrowed by facets built from the records](docs/images/dashboard.png)
 
@@ -49,10 +51,10 @@ your-repo/
 | `modelroom/DESIGN.md` | yes | the layer's design rules: tokens, components, the design system and its MCP server |
 | `modelroom/.agents/skills/` | yes | the agent's three skills: read the picture, put it in the PR, manage rooms |
 | `modelroom/rooms/<room>/` | yes | one screen: `BRIEF`, `SPEC`, `BEHAVIOUR`, the artifact, its snapshot `index.png` |
-| `.modelroom/state.json` | no | local session ids and settings changed from `/settings` |
+| `.modelroom/state.json` | no | the render record and the last update check |
 
-`.modelroom/` is disposable: delete it to reset sessions and local settings. The committed
-design layer is untouched.
+`.modelroom/` is disposable: delete it to reset the render record and the update check. The
+committed design layer is untouched.
 
 If the repository already has a `package.json`, `init` also adds a `modelroom` script, so
 the everyday command is `npm run modelroom` — the way `npm run storybook` works. The package
@@ -83,8 +85,7 @@ application code.
 | Where | What |
 |---|---|
 | `/` | every room, side by side, with its snapshot — full-text search and filters built from the records. Click a room to preview it without leaving the list |
-| `/rooms/<name>` | chat beside one tabbed surface: the artifact, the room's docs, and the session — updating as the agent works |
-| `/settings` | which agent to run, and with which model |
+| `/rooms/<name>` | the framed mock, with numbered callouts and the brief · spec · behaviour rail |
 | `/files/<path>` | the design layer (`modelroom/`), served read-only and **unmodified** (no injected scripts) |
 
 **The dashboard** is the front page: every room, its snapshot, and the facets the records build.
@@ -92,22 +93,14 @@ Click a room and it opens from the right — a preview, not a page.
 
 ![a room previewed from the dashboard](docs/images/preview.png)
 
-**A room** is one screen: the chat on the left, and one tabbed surface on the right — the artifact,
-the docs, and the session.
+**A room** is one mock: the framed preview on the left, and the brief · spec · behaviour rail on
+the right. The promises are numbered callouts pinned to the artifact.
 
-![a room: the chat beside the artifact](docs/images/room.png)
-
-**The docs** are read-only and rendered, with a diff against the last version you looked at.
-
-![the room's brief, rendered](docs/images/room-docs.png)
+![a room: the framed mock with callouts](docs/images/room.png)
 
 **The flow** draws each app's screens and wires them by `next`, so a product's shape is one glance.
 
 ![the flow view](docs/images/flow.png)
-
-**Settings** is where the agent is chosen — which CLI, which agent, which model.
-
-![settings](docs/images/settings.png)
 
 <details>
 <summary>The same dashboard, dark</summary>
@@ -116,9 +109,10 @@ the docs, and the session.
 
 </details>
 
-A room's docs are read-only in the UI — you change them by asking the agent. Changing `index.html`
-(from the agent or by hand) reloads the preview with no manual refresh; changes elsewhere in the
-room stream in the same way.
+A room's docs are read-only in the UI — you change them by asking the agent, or by editing the
+files. Changing `index.html` (from the agent or by hand) reloads the preview with no manual
+refresh; changes elsewhere in the room stream in the same way. There is no chat and no editor:
+the browser never writes a room.
 
 Each room also keeps `index.png` — its artifact rendered, committed under a fixed name. That is
 the picture a reviewer reads: it shows on the dashboard, and a pull request diffs it under
@@ -135,7 +129,10 @@ committed. See [`docs/05-preview-images.md`](docs/05-preview-images.md).
 | `index.html` | what it looks like — the artifact itself | director, owner, implementer |
 
 Two rules do the work: **the artifact owns what is visible** (specs never restate it), and **a
-statement lives in one file** (others reference it by id). See [`docs/02-convention.md`](docs/02-convention.md).
+statement lives in one file** (others reference it by id). A promise may be anchored to the
+artifact — `@sign-in-1 part=submit "Checks the details and signs in"` names the
+`data-part="submit"` on the button, and the tool draws the callout there. See
+[`docs/02-convention.md`](docs/02-convention.md).
 
 Each room's frontmatter is its record. A few keys are reserved (`title`, `summary`,
 `key_points`, `tags`, `status`, `version`, `deprecated`, `superseded_by`, `device`);
@@ -170,7 +167,7 @@ holds the layer's own tokens and components, and a vendored design system lives 
 `vendor/`; a room links both by relative path, so the artifact still renders offline. No CDN,
 no per-room copy of the framework, no build step.
 
-## Agents
+## Config
 
 ```jsonc
 // modelroom/modelroom.json
@@ -178,20 +175,18 @@ no per-room copy of the framework, no build step.
   "root": ".",
   "rooms": "rooms",
   "state": "../.modelroom",
-  "lang": "ja",                                // optional; init writes it when you answer
-  "agent": {
-    "adapter": "opencode",                       // or "command" for any CLI
-    "command": "opencode",
-    "agent": "build",
-    "model": "openrouter/deepseek/deepseek-v4.1-flash",
-    "standalone": true
+  "lang": "ja",                 // optional; init writes it when you answer
+  "kind": "mock",               // "mock" | "prototype" | "wireframe"
+  "devices": {
+    "kiosk": { "width": 1024, "height": 768, "frame": "tablet" }
   }
 }
 ```
 
-`adapter: "command"` runs anything: `{ "command": "claude", "args": ["-p", "{prompt}"] }`.
-Full detail, including how to scope an agent so it can only write room files, is in
-[`docs/04-agents.md`](docs/04-agents.md).
+`kind` is what the layer makes, shown as a badge. `devices` adds or redefines the built-ins
+(`sp`, `tablet`, `pc`), and `frame` chooses how the preview draws one (`browser`, `phone`,
+`tablet` or `none`). Full detail, including how to work with your own agent and scope it to
+the layer, is in [`docs/04-agents.md`](docs/04-agents.md).
 
 ## From source
 
@@ -237,14 +232,14 @@ emits `dist/` with declarations; that is what npm publishes. See
 - [`docs/01_concept.md`](docs/01_concept.md) — the layers, their audiences, the one-way dependency
 - [`docs/02-convention.md`](docs/02-convention.md) — the files, the rules, the naming
 - [`docs/03-cli.md`](docs/03-cli.md) — commands and configuration
-- [`docs/04-agents.md`](docs/04-agents.md) — adapters and how to write one
+- [`docs/04-agents.md`](docs/04-agents.md) — working with your agent, the callouts, the snapshot
 - [`AGENTS.md`](AGENTS.md) — for agents working **on** modelroom
 
 ## What it is not
 
 - Not an app builder (v0, Lovable, bolt.new). Those put chat first; this puts the room first.
 - Not a fork of anything. It is a convention plus a small local server.
-- Not a replacement for your agent. It drives the one you already use.
+- Not a replacement for your agent. It works with the one you already use — you run it, against the layer's files.
 - Not an installer. It tells you when a newer modelroom exists and prints the command that
   fits your project; it never writes your `package.json` or lockfile.
 

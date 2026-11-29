@@ -161,48 +161,332 @@
   background-color: var(--mantine-color-body);
 }
 
-/* ── the doc diff ───────────────────────────────────────────────────────────
- * One row per line: two gutters, a sign, the text. Additions and removals carry
- * a wash of the theme's success/danger so a change reads at a glance.
+/* ── the room surface: frames, callouts, the rail ────────────────────────────
+ * The device frames are bespoke shape — a browser bar, a phone notch, a tablet
+ * bezel — which is exactly what this file is for: not a Mantine component. They
+ * use the theme's tokens so they follow the colour scheme. The bezel metrics are
+ * mirrored in `client/components/DeviceFrame.tsx#CHROME`, which sizes the box.
  */
 
-.mr-diff {
-  font-family: var(--mr-mono);
-  font-size: 12px;
-  line-height: 1.7;
-  overflow: auto;
+.mr-stage {
+  /* The stage scrolls its content; the frame is centred by the caller. */
+  display: block;
 }
-.mr-diff-line {
+
+.mr-frame {
+  position: relative;
+  box-sizing: border-box;
   display: flex;
-  gap: 8px;
-  white-space: pre;
+  flex-direction: column;
+  background-color: var(--mr-panel);
 }
-.mr-diff-no {
-  width: 3ch;
+
+.mr-frame-viewport {
+  position: relative;
   flex: none;
-  text-align: right;
-  color: var(--mr-dimmed);
-  user-select: none;
+  overflow: hidden;
+  background-color: #fff;
 }
-.mr-diff-sign {
-  width: 1ch;
+
+.mr-frame-none {
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-md);
+  overflow: hidden;
+}
+
+.mr-frame-browser {
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+}
+
+.mr-frame-tablet {
+  border-radius: 26px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.12);
+  background-color: light-dark(var(--mantine-color-gray-2), var(--mantine-color-dark-5));
+}
+
+.mr-frame-tablet .mr-frame-viewport {
+  border-radius: 12px;
+}
+
+.mr-frame-phone {
+  border-radius: 44px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.16);
+  background-color: light-dark(var(--mantine-color-gray-2), var(--mantine-color-dark-5));
+}
+
+.mr-frame-phone .mr-frame-viewport {
+  border-radius: 26px;
+}
+
+.mr-frame-notch {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 56%;
+  height: 20px;
+  border-radius: 0 0 14px 14px;
+  background-color: light-dark(var(--mantine-color-gray-2), var(--mantine-color-dark-5));
+  z-index: 2;
+}
+
+.mr-frame-camera {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background-color: light-dark(var(--mantine-color-gray-4), var(--mantine-color-dark-3));
+  z-index: 2;
+}
+
+.mr-frame-home {
+  position: absolute;
+  bottom: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 34%;
+  height: 4px;
+  border-radius: 999px;
+  background-color: light-dark(var(--mantine-color-gray-4), var(--mantine-color-dark-3));
+}
+
+/* The browser's top bar: traffic lights, a tab, an address bar, a right cluster. */
+.mr-chrome {
   flex: none;
-  color: var(--mr-dimmed);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  background-color: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-5));
+  border-bottom: 1px solid var(--mantine-color-default-border);
 }
-.mr-diff-text {
+
+.mr-chrome-lights {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.mr-chrome-lights i {
+  width: 11px;
+  height: 11px;
+  border-radius: 999px;
+  background-color: var(--mantine-color-default-border);
+}
+
+.mr-chrome-lights i:nth-child(1) {
+  background-color: #ff5f57;
+}
+.mr-chrome-lights i:nth-child(2) {
+  background-color: #febc2e;
+}
+.mr-chrome-lights i:nth-child(3) {
+  background-color: #28c840;
+}
+
+.mr-chrome-tab {
+  font-size: 11px;
+  color: var(--mantine-color-dimmed);
+  background-color: var(--mr-panel);
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 6px 6px 0 0;
+  padding: 4px 14px;
+  transform: translateY(2px);
+}
+
+.mr-chrome-address {
   flex: 1;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--mr-mono);
+  font-size: 11px;
+  color: var(--mantine-color-dimmed);
+  background-color: var(--mr-panel);
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 999px;
+  padding: 3px 12px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
-.mr-diff-add {
-  background-color: color-mix(in oklab, var(--mr-success) 16%, transparent);
+
+.mr-chrome-address-scheme {
+  color: var(--mantine-color-dimmed);
 }
-.mr-diff-del {
-  background-color: color-mix(in oklab, var(--mr-danger) 16%, transparent);
+
+.mr-chrome-cluster {
+  display: inline-flex;
+  gap: 6px;
 }
-.mr-diff-add .mr-diff-sign {
-  color: var(--mr-success);
+
+.mr-chrome-cluster i {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background-color: var(--mantine-color-default-border);
 }
-.mr-diff-del .mr-diff-sign {
-  color: var(--mr-danger);
+
+/* ── the callouts ────────────────────────────────────────────────────────────
+ * The overlay sits over the scaled frame; markers are placed in the container's
+ * coordinates. Only the marker is interactive, so the artifact below stays
+ * reachable.
+ */
+
+.mr-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.mr-marker {
+  position: absolute;
+  pointer-events: none;
+}
+
+.mr-marker-dot {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 2px solid var(--mantine-color-body);
+  background-color: var(--mantine-primary-color-filled);
+  color: var(--mantine-primary-color-contrast, #fff);
+  font-family: var(--mr-mono);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+}
+
+.mr-marker-lit .mr-marker-dot,
+.mr-marker-dot:hover,
+.mr-marker-dot:focus-visible {
+  background-color: var(--mantine-color-danger-6);
+  outline: none;
+}
+
+/* ── the leader lines ────────────────────────────────────────────────────────
+ * One SVG over the whole surface, so a line can run from a row in the rail to
+ * its marker in the preview, across the split. It never takes the pointer: the
+ * artifact and the handle below it stay reachable.
+ */
+
+.mr-surface {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.mr-connectors {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.mr-connector {
+  fill: none;
+  stroke: var(--mantine-color-default-border);
+  stroke-width: 1.5;
+  opacity: 0.7;
+  transition:
+    stroke 120ms ease,
+    stroke-width 120ms ease,
+    opacity 120ms ease;
+}
+
+.mr-connector-lit {
+  stroke: var(--mantine-color-danger-6);
+  stroke-width: 2;
+  opacity: 1;
+}
+
+/* The workshop's static marker demo needs a stage to sit in. */
+.mr-callout-demo {
+  position: relative;
+  width: 100%;
+  max-width: 380px;
+  height: 210px;
+  border: 1px dashed var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-md);
+  background-color: var(--mr-panel);
+}
+
+/* ── the rail ─────────────────────────────────────────────────────────────── */
+
+.mr-rail {
+  height: 100%;
+  overflow-y: auto;
+  background-color: var(--mr-page);
+}
+
+.mr-spec-box {
+  max-height: 260px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.mr-brief-body {
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.mr-behaviour-row {
+  display: block;
+  width: 100%;
+  padding: 6px 6px;
+  border: 0;
+  border-radius: var(--mantine-radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.mr-behaviour-row:hover,
+.mr-behaviour-row-lit {
+  background-color: var(--mantine-color-default-hover);
+}
+
+.mr-behaviour-row-active {
+  background-color: var(--mantine-primary-color-light);
+}
+
+.mr-behaviour-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border-radius: 999px;
+  background-color: var(--mantine-color-default);
+  color: var(--mantine-color-text);
+  font-family: var(--mr-mono);
+  font-size: 11px;
+}
+
+.mr-behaviour-row-lit .mr-behaviour-num,
+.mr-behaviour-row-active .mr-behaviour-num {
+  background-color: var(--mantine-primary-color-filled);
+  color: var(--mantine-primary-color-contrast, #fff);
 }
 
 /* ── code fences, coloured from the theme ──────────────────────────────── */

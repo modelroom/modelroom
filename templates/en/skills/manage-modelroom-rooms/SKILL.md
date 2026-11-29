@@ -53,9 +53,9 @@ Then finish what it cannot do:
 3. `{{cli}} check`, then `{{cli}} render <room>`, then read
    `git diff` for what the script could not see.
 
-Stop `{{cli}}` first. The running server holds the room's chat session in
-memory, and a rename underneath it loses that; the command refuses while a server
-is up.
+Stop `{{cli}}` first. A running server holds a room's render record in memory,
+and a rename underneath it would leave that record keyed to the old name; the
+command refuses while a server is up.
 
 ## Remove a room
 

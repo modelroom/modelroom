@@ -55,11 +55,11 @@ const room = (dir, name, file) => join(dir, 'modelroom', 'rooms', name, file);
 const roomDir = (dir, name) => join(dir, 'modelroom', 'rooms', name);
 
 /** Local state is written by `serve`; a test writes it where the CLI looks. */
-async function writeState(dir, sessions) {
+async function writeState(dir, renders) {
   await mkdir(join(dir, '.modelroom'), { recursive: true });
   await writeFile(
     join(dir, '.modelroom', 'state.json'),
-    JSON.stringify({ sessions, settings: {} }, null, 2) + '\n',
+    JSON.stringify({ renders }, null, 2) + '\n',
   );
 }
 
@@ -128,7 +128,7 @@ test('add without a config says how to start', async () => {
   }
 });
 
-test('rename moves the directory, the references and the session', async () => {
+test('rename moves the directory, the references and the render record', async () => {
   const dir = await project();
   try {
     await cliRun(dir, ['init', 'checkout', '--lang', 'en']);
@@ -143,7 +143,7 @@ superseded_by: checkout
 The checkout room stays. See /rooms/checkout and [brief](../checkout/BRIEF.md).
 `,
     );
-    await writeState(dir, { checkout: 'ses_test' });
+    await writeState(dir, { checkout: 1_700_000_000_000 });
 
     // A dry run changes nothing.
     const dry = await cliRun(dir, ['rename', 'checkout', 'check-out', '--dry-run']);
@@ -170,7 +170,7 @@ The checkout room stays. See /rooms/checkout and [brief](../checkout/BRIEF.md).
     assert.match(result.stdout, /still mentions|sign-in\/SPEC\.md/);
 
     const state = JSON.parse(await readFile(join(dir, '.modelroom', 'state.json'), 'utf8'));
-    assert.deepEqual(state.sessions, { 'check-out': 'ses_test' });
+    assert.deepEqual(state.renders, { 'check-out': 1_700_000_000_000 });
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -182,7 +182,7 @@ test('remove refuses while a room points at it, and takes --yes to delete', asyn
     await cliRun(dir, ['init', 'checkout', '--lang', 'en']);
     await cliRun(dir, ['add', 'sign-in']);
     await writeFile(room(dir, 'sign-in', 'SPEC.md'), 'superseded_by: checkout\n');
-    await writeState(dir, { checkout: 'ses_test' });
+    await writeState(dir, { checkout: 1_700_000_000_000 });
 
     const dry = await cliRun(dir, ['remove', 'checkout', '--dry-run']);
     assert.equal(dry.code, 0);
@@ -202,7 +202,7 @@ test('remove refuses while a room points at it, and takes --yes to delete', asyn
     assert.equal(await exists(roomDir(dir, 'checkout')), false);
 
     const state = JSON.parse(await readFile(join(dir, '.modelroom', 'state.json'), 'utf8'));
-    assert.deepEqual(state.sessions, {});
+    assert.deepEqual(state.renders, {});
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

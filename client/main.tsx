@@ -1,5 +1,5 @@
-// The UI entry. One bundle serves four shells, picked from `data-app`: the room,
-// the dashboard, settings and the component workshop.
+// The UI entry. One bundle serves three shells, picked from `data-app`: the room,
+// the dashboard and the component workshop.
 //
 // This is where the design system is installed: one `MantineProvider`, one
 // theme, and the colour scheme the shells already resolved before paint. The
@@ -14,14 +14,12 @@ import { useTheme } from './lib/theme.ts';
 import { browserLang, I18nProvider, type Lang } from './lib/i18n.tsx';
 import { ServerEventsProvider } from './hooks/useServerEvents.tsx';
 import { DashboardApp } from './dashboard/DashboardApp.tsx';
-import { SettingsApp } from './settings/SettingsApp.tsx';
 import { RoomApp } from './room/RoomApp.tsx';
 import { Kit } from './kit.tsx';
 
 const APPS = {
   room: RoomApp,
   dashboard: DashboardApp,
-  settings: SettingsApp,
   kit: Kit,
 } as const;
 

@@ -1,16 +1,14 @@
 // A newer modelroom, said once — and never installed for you.
 //
-// Two shapes, one meaning. `UpdateBadge` sits in the dashboard's header and is
-// there only when something is worth saying; `UpdateCard` is the settings page's
-// About, which is also the one place that explains a check that is switched off.
-// In both, the payload is the command: the version is modelroom's own, so the
-// notice has nothing else it could usefully do. Updating is a decision, and it
-// happens in a terminal where the package manager's output can be read.
+// One shape now: `UpdateBadge` sits in the dashboard's header and is there only
+// when something is worth saying. The payload is the command: the version is
+// modelroom's own, so the notice has nothing else it could usefully do. Updating
+// is a decision, and it happens in a terminal where the package manager's output
+// can be read.
 
 import { useState } from 'react';
-import { Box, Button, Card, Code, CopyButton, Group, Modal, Stack, Text } from '@mantine/core';
+import { Box, Button, Code, CopyButton, Group, Modal, Stack, Text } from '@mantine/core';
 import { Icon } from './Icon.tsx';
-import { ToneBadge } from './Status.tsx';
 import { useI18n } from '../lib/i18n.tsx';
 import type { UpdateInfo } from '../lib/api.ts';
 
@@ -76,32 +74,5 @@ export function UpdateBadge({ update }: { update: UpdateInfo | null }) {
         <UpdateCommand update={update} />
       </Modal>
     </>
-  );
-}
-
-/** The settings page: the version always, the update when there is one. */
-export function UpdateCard({ update }: { update: UpdateInfo | null }) {
-  const { t } = useI18n();
-  if (!update) return null;
-  return (
-    <Card withBorder radius="md">
-      <Stack gap="sm">
-        <Text fw={600}>{t('update.about')}</Text>
-        <Group gap="xs" wrap="wrap">
-          <ToneBadge tone="outline" ff="monospace">
-            {t('update.current', { current: update.current })}
-          </ToneBadge>
-          {update.available ? (
-            <ToneBadge tone="warning">{t('update.title')}</ToneBadge>
-          ) : update.latest ? (
-            <ToneBadge tone="success">{t('update.upToDate')}</ToneBadge>
-          ) : null}
-        </Group>
-        {update.available && <UpdateCommand update={update} />}
-        <Text size="xs" c="dimmed">
-          {update.enabled ? t('update.checkOn') : t('update.off')}
-        </Text>
-      </Stack>
-    </Card>
   );
 }

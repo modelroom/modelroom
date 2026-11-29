@@ -1,8 +1,8 @@
 // modelroom — the local server
 //
-// Serves the workspace (dashboard / room / settings), streams changes over SSE,
-// and runs the coding agent you configure. It never writes anything except the
-// room docs you allow (`cfg.docs`), and it never reads your application code.
+// Serves the workspace (dashboard / room), streams changes over SSE, and renders
+// the snapshots. It never writes anything and it never runs an agent: the design
+// layer is a mock, and the agent is run by the project's own tooling.
 
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { createHash } from 'node:crypto';
@@ -11,14 +11,7 @@ import { readFile, mkdir, open } from 'node:fs/promises';
 import { dirname, extname, join, normalize, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { findPackageRoot } from '../core/pkg.ts';
-import {
-  loadConfig,
-  loadState,
-  saveState,
-  applySettings,
-  type Config,
-  type State,
-} from '../core/config.ts';
+import { loadConfig, loadState, saveState, type Config, type State } from '../core/config.ts';
 import {
   listRoomNames,
   roomInfo,
@@ -39,7 +32,6 @@ import {
 import { collidingRoom, isNewRoomName } from '../core/roomrefs.ts';
 import { projectCommands, type ProjectCommands } from '../core/project.ts';
 import { checkForUpdate, updateCheckDisabled, type UpdateCheck } from '../core/update.ts';
-import { getAdapter, stripAnsi } from './agents/index.ts';
 import {
   renderArtifact,
   playwrightAvailable,
@@ -47,10 +39,6 @@ import {
   type RenderResult,
 } from './artifact.ts';
 import { createThumbnailer } from './thumbs.ts';
-import { sessionView, watchParts } from './opencode.ts';
-import { createOpenCodeServer } from './opencode-server.ts';
-import { startTurn, type Turn } from './opencode-turn.ts';
-import type { Ask, AskAnswer } from '../api/chat.ts';
 import { t, type MessageKey } from '../i18n/catalog.ts';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -122,22 +110,6 @@ export interface UpdateInfo extends UpdateCheck {
   command: string;
 }
 
-export interface ChatResult {
-  started: boolean;
-  reason?: string;
-  sessionId?: string;
-  pid?: number;
-}
-
-/** A turn in progress: how to stop it, and how to answer the agent's questions. */
-interface ActiveChat {
-  stop: () => Promise<void>;
-  replyAsk?: (askId: string, answer: AskAnswer) => Promise<void>;
-  dismissAsk?: (askId: string) => Promise<void>;
-  /** Questions still waiting, so a page that reloads can show them again. */
-  asks?: () => Ask[];
-}
-
 export interface App {
   cfg: Config;
   server: ReturnType<typeof createServer>;
@@ -178,9 +150,6 @@ export async function createModelroom(opts: CreateOptions = {}): Promise<App> {
   // The render record is local state the whole server reads: a room drawn from
   // its current sources is not stale, even though its png was not rewritten.
   cfg.renders = state.renders;
-  // Settings saved from the UI are local state: re-apply them over modelroom.json
-  // so a saved model survives the next start.
-  applySettings(cfg, state.settings);
   const version = await packageVersion();
   // How this project runs modelroom — the same commands the CLI's `next:` lines
   // and the layer's AGENTS.md name. Read once, so the notice and the routes
@@ -204,10 +173,6 @@ export async function createModelroom(opts: CreateOptions = {}): Promise<App> {
     announce = resolve;
   });
   const clients = new Set<ServerResponse>();
-  // A room runs at most one turn. `command` keeps its watcher here; `opencode`
-  // keeps the turn itself, so the chat can answer the agent's question.
-  const chats = new Map<string, ActiveChat>();
-  const opencodeServer = createOpenCodeServer(cfg);
   let rendering = false;
   const status: ModelroomStatus = {
     phase: 'idle',
@@ -218,14 +183,6 @@ export async function createModelroom(opts: CreateOptions = {}): Promise<App> {
   };
 
   const persist = () => saveState(cfg, state).catch(() => {});
-  const sessionOf = (room: string): string => {
-    const adapter = getAdapter(cfg.agent.adapter);
-    if (!state.sessions[room]) {
-      state.sessions[room] = adapter.newSessionId();
-      void persist();
-    }
-    return state.sessions[room] as string;
-  };
 
   const broadcast = (event: string, data: unknown) => {
     const payload = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
@@ -271,15 +228,6 @@ export async function createModelroom(opts: CreateOptions = {}): Promise<App> {
       }
     })();
   };
-  /**
-   * Wait for best-effort work, but never longer than the budget: a snapshot that
-   * lands late is still used, while a hung server must not hold up the chat.
-   */
-  const settle = async (work: Promise<void> | undefined, ms: number): Promise<void> => {
-    if (!work) return;
-    await Promise.race([work, new Promise((resolve) => setTimeout(resolve, ms).unref())]);
-  };
-
   // Every room's snapshot is kept current in the background: on `serve`, when
   // the artifact changes, and whenever the dashboard asks for the list. It is
   // idempotent — an unchanged render writes nothing — so the committed png only
@@ -410,135 +358,6 @@ export async function createModelroom(opts: CreateOptions = {}): Promise<App> {
     }
   }
 
-  // ── chat ──────────────────────────────────────────────────────────────────
-  function runChat(room: string, prompt: string): ChatResult {
-    if (!prompt || !prompt.trim()) return { started: false, reason: tr('server.emptyPrompt') };
-    if (chats.has(room)) return { started: false, reason: tr('server.roomRunningChat') };
-    const adapter = getAdapter(cfg.agent.adapter);
-    const sessionId = sessionOf(room);
-    const startedAt = Date.now();
-    setStatus('chat', tr('server.agentWorking', { room }));
-    broadcast('chat-start', { room, sessionId, prompt, at: startedAt });
-    broadcast('chat', {
-      room,
-      sessionId,
-      stream: 'meta',
-      chunk: `$ ${cfg.agent.command} (agent=${cfg.agent.agent || '-'}, model=${cfg.agent.model || 'default'}, session=${sessionId})\n`,
-    });
-
-    // opencode is driven through the server modelroom owns, not a one-shot CLI:
-    // only that keeps the agent's question open long enough to answer it.
-    const run = adapter.run;
-    if (!run) {
-      startApiTurn(room, sessionId, prompt, startedAt);
-      return { started: true, sessionId };
-    }
-
-    // A structured agent keeps its turn on its own server while it works — the text,
-    // the tool calls, the patches it wrote. Follow that: it is the only live view of
-    // the *shape* of the work, where stdout is just prose. `since` is what separates
-    // this answer from the previous one, so a run never opens on the last reply.
-    const watcher = adapter.structured
-      ? watchParts(cfg, sessionId, (parts) => broadcast('chat-parts', { room, sessionId, parts }), {
-          since: startedAt,
-        })
-      : null;
-    chats.set(room, { stop: () => watcher?.stop().catch(() => {}) ?? Promise.resolve() });
-    const child = run({
-      cfg,
-      cwd: cfg.rootDir,
-      prompt,
-      sessionId,
-      onChunk: (stream, chunk) => {
-        const text = stripAnsi(chunk);
-        if (text) broadcast('chat', { room, sessionId, stream, chunk: text });
-      },
-      onExit: (code, err) => {
-        void (async () => {
-          // The last snapshot belongs to this turn: let it land before the turn is
-          // called done, or the answer's last line arrives after the chat let go.
-          await settle(
-            watcher?.stop().catch(() => {}),
-            2500,
-          );
-          chats.delete(room);
-          if (err) setStatus('error', err);
-          else setStatus(code === 0 ? 'ok' : 'error', tr('server.agentExited', { room, code }));
-          broadcast('chat-done', { room, sessionId, code, error: err || null, at: Date.now() });
-        })();
-      },
-    });
-    return { started: true, sessionId, pid: child.pid };
-  }
-
-  /**
-   * Drive an opencode turn through the server modelroom owns. The turn ends when
-   * the session goes idle. A form the agent raised is broadcast so the person can
-   * answer it, and the answer goes back to the same turn.
-   */
-  function startApiTurn(room: string, sessionId: string, prompt: string, startedAt: number): void {
-    let turn: Turn | null = null;
-    let cancelled = false;
-    chats.set(room, {
-      stop: async () => {
-        cancelled = true;
-        await turn?.stop();
-      },
-      replyAsk: async (askId, answer) => {
-        await turn?.replyAsk(askId, answer);
-      },
-      dismissAsk: async (askId) => {
-        await turn?.dismissAsk(askId);
-      },
-      asks: () => turn?.pending() ?? [],
-    });
-
-    const done = (code: number, error: string | null) => {
-      chats.delete(room);
-      if (error) setStatus('error', error);
-      else setStatus(code === 0 ? 'ok' : 'error', tr('server.agentExited', { room, code }));
-      broadcast('chat-done', { room, sessionId, code, error, at: Date.now() });
-    };
-
-    void (async () => {
-      const api = await opencodeServer.ensure();
-      if (cancelled) return;
-      if (!api) {
-        done(-1, tr('server.agentUnavailable', { room }));
-        return;
-      }
-      turn = await startTurn({
-        cfg,
-        api,
-        sessionId,
-        prompt,
-        since: startedAt,
-        callbacks: {
-          onParts: (parts) => broadcast('chat-parts', { room, sessionId, parts }),
-          onAsk: (ask) => broadcast('chat-ask', { room, sessionId, ask }),
-          onAskDone: (askId) => broadcast('chat-ask-done', { room, askId, at: Date.now() }),
-          onExit: (code, error) => done(code, error ?? null),
-        },
-      });
-      if (!turn && !cancelled) done(-1, tr('server.agentUnavailable', { room }));
-    })();
-  }
-
-  /** Whatever the browser sent, as `{ key: string[] }`. */
-  function answerOf(raw: unknown): AskAnswer {
-    const answer: AskAnswer = {};
-    if (!isRecord(raw)) return answer;
-    for (const [key, value] of Object.entries(raw)) {
-      if (Array.isArray(value)) {
-        const list = value.filter((entry): entry is string => typeof entry === 'string');
-        if (list.length) answer[key] = list;
-      } else if (typeof value === 'string' && value.trim()) {
-        answer[key] = [value];
-      }
-    }
-    return answer;
-  }
-
   // ── artifact render (optional) ────────────────────────────────────────────
   async function render(room: string, device?: string): Promise<RenderResult> {
     if (rendering) return { ok: false, error: tr('server.alreadyRendering') };
@@ -578,25 +397,6 @@ export async function createModelroom(opts: CreateOptions = {}): Promise<App> {
    */
   const hashOf = (text: string): string =>
     createHash('sha256').update(text, 'utf8').digest('hex').slice(0, 16);
-
-  // One writer per file. Your autosave and the agent's edit can arrive together,
-  // and the version check alone cannot stop them interleaving — so saves to the
-  // same path are queued, and the check runs inside the queue.
-  const writeQueues = new Map<string, Promise<void>>();
-  function withFileLock<T>(file: string, work: () => Promise<T>): Promise<T> {
-    const previous = writeQueues.get(file) ?? Promise.resolve();
-    const result = previous.then(work);
-    const settled = result.then(
-      () => undefined,
-      () => undefined,
-    );
-    writeQueues.set(file, settled);
-    void (async () => {
-      await settled;
-      if (writeQueues.get(file) === settled) writeQueues.delete(file);
-    })();
-    return result;
-  }
 
   async function readBody(req: IncomingMessage, limit = 400_000): Promise<string> {
     let size = 0;
@@ -708,8 +508,7 @@ export async function createModelroom(opts: CreateOptions = {}): Promise<App> {
         void thumbnails.ensure(names); // the browser is here: make sure it can see them
         return sendJson(res, 200, {
           count: rooms.length,
-          // `running` is live state, not a record: it comes from the chat map.
-          rooms: rooms.map((info) => ({ ...publicRoom(info), running: chats.has(info.name) })),
+          rooms: rooms.map((info) => publicRoom(info)),
           facets: buildFacets(rooms),
           config: publicConfig(cfg),
           update: updateInfo(),
@@ -744,18 +543,10 @@ export async function createModelroom(opts: CreateOptions = {}): Promise<App> {
         if (from === to) return sendJson(res, 400, { error: tr('server.room.sameName') });
         const invalid = roomNameError(to, names);
         if (invalid) return sendJson(res, invalid.status, invalid.body);
-        if (chats.has(from)) return sendJson(res, 409, { error: tr('server.roomRunning') });
         const plans = await planRename(cfg, names, from, to);
         await applyRename(cfg, from, to, plans);
-        // A running server is the one place the room's chat session is held in
-        // memory, so it moves it here rather than refusing as the CLI must. The
-        // render record follows: the png moved with the directory, and it is
-        // still the picture of these sources.
-        if (state.sessions[from]) {
-          state.sessions[to] = state.sessions[from];
-          delete state.sessions[from];
-          await persist();
-        }
+        // The render record follows the directory: the png moved with the room,
+        // and it is still the picture of these sources.
         const rendered = state.renders[from];
         if (rendered !== undefined) {
           state.renders[to] = rendered;
@@ -791,7 +582,6 @@ export async function createModelroom(opts: CreateOptions = {}): Promise<App> {
         const name = typeof body.name === 'string' ? body.name : '';
         const force = body.force === true;
         if (!names.includes(name)) return sendJson(res, 404, { error: tr('server.noRooms') });
-        if (chats.has(name)) return sendJson(res, 409, { error: tr('server.roomRunning') });
         const refs = await referencingRooms(cfg, name, names);
         if (refs.length && !force) {
           return sendJson(res, 409, {
@@ -800,10 +590,6 @@ export async function createModelroom(opts: CreateOptions = {}): Promise<App> {
           });
         }
         await removeRoom(cfg, name);
-        if (state.sessions[name]) {
-          delete state.sessions[name];
-          await persist();
-        }
         if (state.renders[name] !== undefined) {
           delete state.renders[name];
           await persist();
@@ -825,7 +611,6 @@ export async function createModelroom(opts: CreateOptions = {}): Promise<App> {
         const info = await roomInfo(cfg, room);
         return sendJson(res, 200, {
           room: publicRoom(info),
-          session: state.sessions[room] || null,
           names,
           status,
           config: publicConfig(cfg),
@@ -852,150 +637,6 @@ export async function createModelroom(opts: CreateOptions = {}): Promise<App> {
             missing: true,
           });
         }
-      }
-
-      if (path === '/api/doc' && req.method === 'PUT') {
-        const body = await jsonBody(req, res);
-        if (!body) return;
-        const target = isRoomName(body.room) && names.includes(body.room) ? body.room : room;
-        const name = typeof body.name === 'string' ? body.name : '';
-        if (!target) return sendJson(res, 404, { error: tr('server.noRooms') });
-        if (!cfg.docs.includes(name)) {
-          return sendJson(res, 403, { error: tr('server.notEditable') });
-        }
-        const p = join(cfg.roomsDir, target, name);
-        // The version this save is based on: a content hash when the client sends
-        // one (the room UI does), otherwise the mtime. Both the check and the write
-        // run inside the file's queue, so two saves can never interleave.
-        // 'a+' creates the file when it is missing and never truncates on open, so
-        // there is no window between "does it exist" and the write.
-        const expectedHash = typeof body.hash === 'string' && body.hash ? body.hash : null;
-        const expectedMtime = body.mtime ? Number(body.mtime) : null;
-        const outcome = await withFileLock(
-          p,
-          async (): Promise<{ status: number; body: Record<string, unknown> }> => {
-            const fh = await open(p, 'a+');
-            try {
-              const s = await fh.stat();
-              const current = await fh.readFile('utf8');
-              const currentHash = hashOf(current);
-              const changed = expectedHash
-                ? currentHash !== expectedHash
-                : expectedMtime !== null && expectedMtime !== s.mtimeMs;
-              if (changed) {
-                return {
-                  status: 409,
-                  body: {
-                    error: tr('server.changedElsewhere'),
-                    text: current,
-                    mtime: s.mtimeMs,
-                    hash: currentHash,
-                  },
-                };
-              }
-              const text = typeof body.text === 'string' ? body.text : '';
-              await fh.truncate(0);
-              await fh.writeFile(text, 'utf8');
-              const written = await fh.stat();
-              return {
-                status: 200,
-                body: { room: target, name, mtime: written.mtimeMs, hash: hashOf(text) },
-              };
-            } finally {
-              await fh.close();
-            }
-          },
-        );
-        if (outcome.status === 200) {
-          broadcast('doc-saved', {
-            room: target,
-            name,
-            mtime: outcome.body.mtime,
-            at: Date.now(),
-          });
-        }
-        return sendJson(res, outcome.status, outcome.body);
-      }
-      if (path === '/api/doc') return sendJson(res, 405, { error: tr('server.methodDoc') });
-
-      if (path === '/api/chat' && req.method === 'POST') {
-        const body = await jsonBody(req, res);
-        if (!body) return;
-        const target = isRoomName(body.room) && names.includes(body.room) ? body.room : room;
-        if (!target) return sendJson(res, 404, { error: tr('server.noRooms') });
-        const r = runChat(target, typeof body.prompt === 'string' ? body.prompt : '');
-        return sendJson(res, r.started ? 202 : 409, { room: target, ...r });
-      }
-
-      // Answer (or dismiss) the question the agent is blocked on. The answer goes
-      // back to the turn that is running, so the agent continues where it stopped.
-      if (path === '/api/chat/answer' && req.method === 'POST') {
-        const body = await jsonBody(req, res);
-        if (!body) return;
-        const target = isRoomName(body.room) && names.includes(body.room) ? body.room : room;
-        if (!target) return sendJson(res, 404, { error: tr('server.noRooms') });
-        const chat = chats.get(target);
-        if (!chat?.replyAsk || typeof body.askId !== 'string') {
-          return sendJson(res, 409, { error: tr('server.noQuestion') });
-        }
-        await chat.replyAsk(body.askId, answerOf(body.answer));
-        return sendJson(res, 200, { ok: true });
-      }
-
-      if (path === '/api/chat/dismiss' && req.method === 'POST') {
-        const body = await jsonBody(req, res);
-        if (!body) return;
-        const target = isRoomName(body.room) && names.includes(body.room) ? body.room : room;
-        if (!target) return sendJson(res, 404, { error: tr('server.noRooms') });
-        const chat = chats.get(target);
-        if (!chat?.dismissAsk || typeof body.askId !== 'string') {
-          return sendJson(res, 409, { error: tr('server.noQuestion') });
-        }
-        await chat.dismissAsk(body.askId);
-        return sendJson(res, 200, { ok: true });
-      }
-
-      if (path === '/api/session' && req.method === 'POST') {
-        const body = await jsonBody(req, res, true);
-        if (!body) return; // malformed JSON: jsonBody already answered 400
-        const target = isRoomName(body.room) && names.includes(body.room) ? body.room : room;
-        if (!target) return sendJson(res, 404, { error: tr('server.noRooms') });
-        if (chats.has(target)) return sendJson(res, 409, { error: tr('server.roomRunning') });
-        const adapter = getAdapter(cfg.agent.adapter);
-        const id = adapter.newSessionId();
-        state.sessions[target] = id;
-        await persist();
-        return sendJson(res, 202, { room: target, sessionId: id });
-      }
-
-      // What the agent did in this room: cost, tokens, context, transcript, MCP.
-      // opencode-only, and best-effort — a failure just means `available: false`.
-      if (path === '/api/session' && req.method === 'GET') {
-        if (!room) return sendJson(res, 404, { error: tr('server.noRooms') });
-        if (cfg.agent.adapter !== 'opencode') {
-          return sendJson(res, 200, { available: false, room, session: null });
-        }
-        const sessionId = state.sessions[room] ?? null;
-        // The session, its MCP servers and its skills are read from the server
-        // the agent runs on. The shared opencode service would answer for its own
-        // directory instead — another project's servers, which is not this layer.
-        const api = sessionId ? await opencodeServer.ensure() : null;
-        const view = await sessionView(cfg, sessionId, api);
-        // A question the agent is blocked on travels with the session, so a page
-        // that reloads while the turn waits still shows the card.
-        const asks = chats.get(room)?.asks?.() ?? [];
-        const base = { available: Boolean(view), room, session: sessionId, asks };
-        return sendJson(res, 200, view ? { ...base, ...view } : base);
-      }
-
-      if (path === '/api/settings' && req.method === 'POST') {
-        const body = await jsonBody(req, res);
-        if (!body) return;
-        const applied = applySettings(cfg, body);
-        Object.assign(state.settings, applied); // keep them local, and for the next start
-        await persist();
-        broadcast('settings', { applied, at: Date.now() });
-        return sendJson(res, 200, { applied, config: publicConfig(cfg) });
       }
 
       if (path === '/api/artifact' && req.method === 'POST') {
@@ -1032,13 +673,7 @@ export async function createModelroom(opts: CreateOptions = {}): Promise<App> {
       }
 
       const page =
-        path === '/'
-          ? 'dashboard.html'
-          : path === '/settings'
-            ? 'settings.html'
-            : path.startsWith('/rooms/')
-              ? 'room.html'
-              : null;
+        path === '/' ? 'dashboard.html' : path.startsWith('/rooms/') ? 'room.html' : null;
       if (page) return await serveUi(res, page);
 
       send(res, 404, 'text/plain; charset=utf-8', 'not found');
@@ -1101,8 +736,6 @@ export async function createModelroom(opts: CreateOptions = {}): Promise<App> {
       new Promise((r) => {
         clearInterval(heartbeat);
         for (const w of watchers) w.close();
-        for (const chat of chats.values()) void chat.stop();
-        opencodeServer.stop();
         void thumbnails.close();
         void closeBrowser();
         // A local tool must not hang on the way out: an SSE stream or a kept-alive
@@ -1120,15 +753,9 @@ export function publicConfig(cfg: Config) {
     artifact: cfg.artifact,
     docs: cfg.docs,
     lang: cfg.lang,
+    kind: cfg.kind,
     thumbnail: cfg.thumbnail,
     devices: listDevices(cfg.devices),
-    agent: {
-      adapter: cfg.agent.adapter,
-      command: cfg.agent.command,
-      agent: cfg.agent.agent,
-      model: cfg.agent.model,
-      standalone: cfg.agent.standalone,
-    },
   };
 }
 

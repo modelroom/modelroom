@@ -80,11 +80,20 @@ test('the server keeps its promises', async () => {
     const info = rooms.rooms.find((r) => r.name === room);
     check(info?.status === 'draft', 'room status is read from the BRIEF.md frontmatter');
     check(
-      rooms.rooms.every((r) => typeof r.running === 'boolean'),
-      'every room says whether an agent is running in it',
+      Array.isArray(info?.behaviours) && info.behaviours.length >= 2,
+      'the room carries its parsed behaviours',
     );
-    check(info?.behaviourIds?.length >= 2, 'behaviour ids are counted from BEHAVIOUR.md');
+    check(
+      info.behaviours.every(
+        (b) => typeof b.id === 'string' && 'part' in b && 'callout' in b && 'scenario' in b,
+      ),
+      'every behaviour names its part and callout',
+    );
     check(!('bodyText' in info), 'the public room payload does not ship the body');
+    check(
+      rooms.rooms.every((r) => !('running' in r)),
+      'the room list carries no running flag any more',
+    );
     check(
       Array.isArray(rooms.facets) && rooms.facets.some((f) => f.key === 'tags'),
       'the API derives facets from the records',
@@ -136,11 +145,7 @@ test('the server keeps its promises', async () => {
     );
 
     const settings = await fetch(`${base}/settings`);
-    const settingsHtml = await settings.text();
-    check(
-      settings.status === 200 && settingsHtml.includes('data-app="settings"'),
-      'GET /settings serves the settings shell',
-    );
+    check(settings.status === 404, 'GET /settings is a 404 — there is no settings page');
 
     const raw = await fetch(`${base}/files/${rooms.config.rooms}/${room}/${rooms.config.artifact}`);
     const disk = await readFile(join(pkgDir, rooms.config.rooms, room, rooms.config.artifact));
@@ -166,61 +171,18 @@ test('the server keeps its promises', async () => {
       'GET /api/doc returns a room doc',
     );
 
-    const forbiddenName = await fetch(`${base}/api/doc`, {
-      method: 'PUT',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ room, name: 'index.html', text: 'nope' }),
-    });
-    check(forbiddenName.status === 403, 'PUT /api/doc refuses files outside cfg.docs');
-
-    const stale = await fetch(`${base}/api/doc`, {
-      method: 'PUT',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ room, name: 'BRIEF.md', text: 'x', mtime: 1 }),
-    });
-    check(stale.status === 409, 'PUT /api/doc refuses to overwrite a file changed elsewhere');
     check(
       typeof docBody.hash === 'string' && docBody.hash.length > 0,
       'GET /api/doc returns a content hash',
     );
 
-    const staleHash = await fetch(`${base}/api/doc`, {
+    // There is no write route any more: the browser never writes a room.
+    const noWrite = await fetch(`${base}/api/doc`, {
       method: 'PUT',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ room, name: 'BRIEF.md', text: 'x', hash: 'not-the-hash' }),
+      body: JSON.stringify({ room, name: 'BRIEF.md', text: 'nope' }),
     });
-    const staleHashBody = await staleHash.json();
-    check(
-      staleHash.status === 409 && typeof staleHashBody.hash === 'string',
-      'PUT /api/doc refuses a stale hash and says which version is on disk',
-    );
-
-    // A real save — and the same file put back, so the working tree ends unchanged.
-    let savedHash = docBody.hash;
-    try {
-      const saved = await fetch(`${base}/api/doc`, {
-        method: 'PUT',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          room,
-          name: 'BRIEF.md',
-          text: `${docBody.text}\n<!-- probe -->\n`,
-          hash: docBody.hash,
-        }),
-      });
-      const savedBody = await saved.json();
-      savedHash = savedBody.hash;
-      check(
-        saved.status === 200 && savedBody.hash !== docBody.hash,
-        'PUT /api/doc saves when the hash matches, and returns the new one',
-      );
-    } finally {
-      await fetch(`${base}/api/doc`, {
-        method: 'PUT',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ room, name: 'BRIEF.md', text: docBody.text, hash: savedHash }),
-      });
-    }
+    check(noWrite.status === 405 || noWrite.status === 404, 'PUT /api/doc is gone (405/404)');
 
     // SSE: a room file change must stream to connected clients
     const briefPath = join(pkgDir, rooms.config.rooms, room, 'BRIEF.md');
@@ -270,51 +232,24 @@ test('the server keeps its promises', async () => {
     check(/event: change/.test(seen), 'a room file change streams over SSE');
     check(/event: hello/.test(seen), 'SSE greets on connect');
 
+    // The room API no longer carries a session, and the chat/session/settings
+    // routes are gone with the agent runtime.
+    const roomApi = await (await fetch(`${base}/api/room?room=${room}`)).json();
+    check(!('session' in roomApi), 'GET /api/room does not carry a session');
     const chat = await fetch(`${base}/api/chat`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ room, prompt: '' }),
+      body: JSON.stringify({ room, prompt: 'hi' }),
     });
-    check(chat.status === 409, 'empty prompt is refused (409)');
-
-    // A rejected request must not run the handler: no stray session, no stray render.
-    const beforeSession = (await (await fetch(`${base}/api/room?room=${room}`)).json()).session;
-    const bad = await fetch(`${base}/api/session`, {
+    check(chat.status === 404, 'POST /api/chat is gone (404)');
+    const session = await fetch(`${base}/api/session?room=${room}`);
+    check(session.status === 404, 'GET /api/session is gone (404)');
+    const settingsPost = await fetch(`${base}/api/settings`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: 'not-json',
+      body: JSON.stringify({ model: 'x' }),
     });
-    check(bad.status === 400, 'malformed JSON to /api/session is refused (400)');
-    const afterSession = (await (await fetch(`${base}/api/room?room=${room}`)).json()).session;
-    check(afterSession === beforeSession, 'a rejected request does not rotate the room session');
-
-    // Settings are local state: they apply now, land in .modelroom/state.json, and are restored.
-    const setRes = await fetch(`${base}/api/settings`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ model: 'openrouter/deepseek/deepseek-v4.1-flash' }),
-    });
-    const setData = await setRes.json();
-    check(
-      setRes.ok && setData.config?.agent?.model === 'openrouter/deepseek/deepseek-v4.1-flash',
-      'POST /api/settings applies the model',
-    );
-    const onDisk = JSON.parse(await readFile(join(pkgDir, '.modelroom', 'state.json'), 'utf8'));
-    check(
-      onDisk.settings?.model === 'openrouter/deepseek/deepseek-v4.1-flash',
-      'the saved setting is written to .modelroom/state.json',
-    );
-    const app2 = await createModelroom({
-      cwd: pkgDir,
-      port: await freePort(),
-      host: '127.0.0.1',
-      checkForUpdates: false,
-    });
-    check(
-      app2.cfg.agent.model === 'openrouter/deepseek/deepseek-v4.1-flash',
-      'saved settings are restored on the next start',
-    );
-    await app2.close();
+    check(settingsPost.status === 404, 'POST /api/settings is gone (404)');
   } finally {
     await app.close();
     if (stateBefore !== null) await writeFile(statePath, stateBefore);

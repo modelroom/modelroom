@@ -3,6 +3,7 @@
 This repository uses [modelroom](https://github.com/modelroom/modelroom): one room per screen,
 with the reason, the invisible spec, the promises and the artifact kept apart.
 
+A room is a **mock** — convincing enough to decide in, deliberately not the real thing.
 You are working inside the design layer (`modelroom/`). Write the room's prose in English.
 
 ## Where you may write
@@ -51,9 +52,13 @@ look components and tokens up before writing markup.
    a framework into the room.
 4. Never restate in `SPEC.md` what can be seen in the artifact. Never copy a promise into
    two files; reference it by id (`@verb-1`) instead.
-5. Promises that need the real system (records, timestamps, permissions) do not belong in
+5. When a promise is about an element on the screen, name it in `BEHAVIOUR.md` —
+   `@verb-1 part=submit "short callout"` — and mark that element in `index.html` with
+   `data-part="submit"`. The tool draws the callout over the element, and `{{cli}} check`
+   warns when a `part` has no matching `data-part`.
+6. Promises that need the real system (records, timestamps, permissions) do not belong in
    this layer.
-6. After changing `index.html`, run `{{cli}} render <room>` so `index.png` matches.
+7. After changing `index.html`, run `{{cli}} render <room>` so `index.png` matches.
    The picture is what gets reviewed; a stale snapshot is worse than no commit.
 
 ## The picture is the deliverable

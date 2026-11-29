@@ -12,6 +12,10 @@ but it is not the apartment you will live in. The design layer works the same wa
 - it is **convincing enough** that a decision can be made in it;
 - each room is **shown to someone** before the real build starts.
 
+A room is therefore a **mock**, and the tool shows it as one: the artifact is drawn inside a
+device frame, and the promises in `BEHAVIOUR.md` are callouts pinned to the elements they are
+about. Nothing in the room is a production screen, and nothing in it pretends to be.
+
 Everything below follows from that one property: because a room is not the real thing, the
 promises that only the real thing can keep live somewhere else.
 

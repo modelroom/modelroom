@@ -147,9 +147,8 @@ if (cmd === 'serve') {
   });
   const lang = app.cfg.lang;
   app.startWatching();
-  // Ctrl+C stops the tool, and the opencode server it owns goes with it. The
-  // timeout is a backstop: `close` waits for open connections, and the chat's SSE
-  // stream is one of them.
+  // Ctrl+C stops the tool. The timeout is a backstop: `close` waits for open
+  // connections, and the dashboard's SSE stream is one of them.
   let closing = false;
   const pidPath = join(app.cfg.stateDir, 'serve.pid');
   const shutdown = () => {
@@ -163,7 +162,7 @@ if (cmd === 'serve') {
   try {
     const { url } = await app.listen();
     // `add`, `rename` and `remove` read this: a room moved under a running
-    // server loses the session it holds in memory, so they refuse by default.
+    // server would have its render record out of step, so they refuse by default.
     await writeFile(pidPath, String(process.pid)).catch(() => {});
     // The UI is a build output, not a committed file: a source checkout that
     // was never installed has no bundle, and the page would come up blank.
@@ -181,9 +180,6 @@ if (cmd === 'serve') {
         `  root     ${app.cfg.rootDir}`,
         t(lang, 'cli.serve.rooms', {
           rooms: rooms.length ? rooms.join(', ') : t(lang, 'cli.serve.roomsNone', { cli }),
-        }),
-        t(lang, 'cli.serve.agent', {
-          line: `${app.cfg.agent.adapter} · ${app.cfg.agent.command} · agent=${app.cfg.agent.agent || '-'} · model=${app.cfg.agent.model || 'default'}`,
         }),
         '',
         t(lang, 'cli.serve.artifacts', { docs: app.cfg.docs.join(', ') }),
@@ -245,14 +241,7 @@ else if (cmd === 'init') {
       lang: detected.lang,
       devices: { ...BUILTIN_DEVICES },
       thumbnail: { device: 'tablet', scale: 1 },
-      agent: {
-        adapter: 'opencode',
-        command: 'opencode',
-        model: null,
-        agent: 'build',
-        standalone: true,
-        args: [],
-      },
+      kind: 'mock',
       rootDir: designDir,
       roomsDir: join(designDir, str(opts.dir) ?? 'rooms'),
       configPath,
@@ -677,8 +666,7 @@ else if (cmd === 'rename' || cmd === 'mv') {
   console.log(t(lang, 'cli.room.renamed', { from, to }));
   if (!dry) {
     await applyRename(cfg, from, to, plans);
-    if (await moveRoomState(cfg, from, to))
-      console.log(t(lang, 'cli.room.sessionMoved', { from, to }));
+    await moveRoomState(cfg, from, to);
   } else {
     console.log(`  ${rel(join(cfg.roomsDir, from), cwd)} → ${rel(join(cfg.roomsDir, to), cwd)}`);
   }
@@ -738,10 +726,8 @@ else if (cmd === 'remove' || cmd === 'rm') {
   }
   await removeRoom(cfg, room);
   const state = await loadState(cfg);
-  // The room is gone, so what local state held for it goes too: the chat session
-  // and the render record (both are keyed by the room's name).
-  if (state.sessions[room] || state.renders[room] !== undefined) {
-    delete state.sessions[room];
+  // The room is gone, so the render record keyed by its name goes too.
+  if (state.renders[room] !== undefined) {
     delete state.renders[room];
     await saveState(cfg, state);
   }
@@ -881,14 +867,6 @@ else if (cmd === 'doctor') {
       optional: true,
     });
   }
-
-  const onPath = await which(cfg.agent.command);
-  checks.push({
-    ok: Boolean(onPath),
-    label: t(lang, onPath ? 'cli.doctor.agentPath' : 'cli.doctor.agentMissing', {
-      command: cfg.agent.command,
-    }),
-  });
 
   const { playwrightAvailable } = await import('../server/artifact.ts');
   const pw = await playwrightAvailable();
@@ -1117,8 +1095,8 @@ async function servePid(cfg: Config): Promise<number | null> {
 }
 
 /**
- * A room moved under a running server loses the session it holds in memory, so
- * the room commands stop unless `--force` says the person meant it.
+ * A room moved under a running server would have its render record out of step,
+ * so the room commands stop unless `--force` says the person meant it.
  */
 async function refuseWhenServing(cfg: Config, lang: Lang, force: boolean): Promise<void> {
   if (force) return;
@@ -1130,26 +1108,17 @@ async function refuseWhenServing(cfg: Config, lang: Lang, force: boolean): Promi
 }
 
 /**
- * Carry what local state holds for a room across a rename — the chat session (so
- * the conversation stays) and the render record (the png moved with the room, and
- * it is still the picture of these sources). Returns whether there was a session,
- * which is what the caller reports.
+ * Carry the render record across a rename: the png moved with the room, and it
+ * is still the picture of these sources. Local state is keyed by the room's
+ * name, so it has to move with the directory.
  */
-async function moveRoomState(cfg: Config, from: string, to: string): Promise<boolean> {
+async function moveRoomState(cfg: Config, from: string, to: string): Promise<void> {
   const state = await loadState(cfg);
-  const session = state.sessions[from];
   const rendered = state.renders[from];
-  if (!session && rendered === undefined) return false;
-  if (session) {
-    state.sessions[to] = session;
-    delete state.sessions[from];
-  }
-  if (rendered !== undefined) {
-    state.renders[to] = rendered;
-    delete state.renders[from];
-  }
+  if (rendered === undefined) return;
+  state.renders[to] = rendered;
+  delete state.renders[from];
   await saveState(cfg, state);
-  return Boolean(session);
 }
 
 /** The generated files `update` refreshes: the skills and AGENTS.md. */
@@ -1187,13 +1156,6 @@ async function exists(p: string): Promise<boolean> {
 function rel(p: string, base: string): string {
   const value = relative(base, p);
   return value || '.';
-}
-
-async function which(bin: string): Promise<string | null> {
-  if (!bin) return null;
-  const dirs = (process.env.PATH || '').split(':');
-  for (const d of dirs) if (await exists(join(d, bin))) return join(d, bin);
-  return null;
 }
 
 function openBrowser(url: string): void {

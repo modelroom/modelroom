@@ -1,6 +1,6 @@
 # {{room}} — spec
 
-Only what the artifact cannot show. If it can be seen in a screenshot, it belongs to the
+Only what the mock cannot show. If it can be seen in a screenshot, it belongs to the
 artifact, not here.
 
 - **Where it is used:** (device, input, environment)

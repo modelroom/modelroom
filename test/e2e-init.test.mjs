@@ -398,3 +398,25 @@ test('a flag before the room name is a flag, not its value', async () => {
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('init writes a room whose behaviour and artifact share a data-part', async () => {
+  const dir = await project();
+  try {
+    await init(dir, ['checkout', '--lang', 'en']);
+    const roomDir = join(dir, 'modelroom', 'rooms', 'checkout');
+    const behaviour = await readFile(join(roomDir, 'BEHAVIOUR.md'), 'utf8');
+    assert.match(
+      behaviour,
+      /@first-1 part=primary "/,
+      'the sample promise carries a part and a callout',
+    );
+    const artifact = await readFile(join(roomDir, 'index.html'), 'utf8');
+    assert.match(
+      artifact,
+      /data-part="primary"/,
+      'the artifact marks the element the promise names',
+    );
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

@@ -54,7 +54,13 @@ spec body
     join(room, 'BEHAVIOUR.md'),
     `# behaviour
 
-@sign-in-1 and @sign-in-2 and @sign-in-1
+  @sign-in-1 part=submit "Signs in"
+  Scenario: correct credentials
+    Given the screen
+
+  @sign-in-2
+  Scenario: wrong credentials
+    Given the screen
 `,
   );
   await writeFile(join(room, 'index.html'), '<h1>hi</h1>');
@@ -114,6 +120,19 @@ test('roomInfo derives the record from the docs', async () => {
     assert.equal(room.deprecated, false);
     assert.equal(room.supersededBy, null);
     assert.deepEqual(room.behaviourIds, ['sign-in-1', 'sign-in-2']);
+    assert.equal(room.behaviours.length, 2);
+    assert.deepEqual(room.behaviours[0], {
+      id: 'sign-in-1',
+      part: 'submit',
+      callout: 'Signs in',
+      scenario: 'correct credentials',
+    });
+    assert.deepEqual(room.behaviours[1], {
+      id: 'sign-in-2',
+      part: null,
+      callout: null,
+      scenario: 'wrong credentials',
+    });
     assert.equal(room.hasArtifact, true);
     assert.equal(room.hasThumb, false);
     assert.equal(room.thumbUrl, null);

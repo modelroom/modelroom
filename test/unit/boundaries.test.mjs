@@ -1,9 +1,8 @@
 // modelroom — who may import whom, said out loud.
 //
-// The tree says where code runs: `bin/` is the CLI, `server/` is the HTTP and
-// agent side, `client/` is the browser, `core/` is the model the CLI and the
-// server share, `i18n/` is the language and its catalog, and `api/` is the shape
-// the browser and the server agree on.
+// The tree says where code runs: `bin/` is the CLI, `server/` is the HTTP side,
+// `client/` is the browser, `core/` is the model the CLI and the server share,
+// and `i18n/` is the language and its catalog.
 // tsconfig and esbuild already refuse to build a browser bundle that reaches for
 // `node:` — this states the rule so a reviewer does not have to reconstruct it
 // from three config files, and so a new import fails here instead of in review.
@@ -26,17 +25,14 @@ const LAYERS = {
   // Browser-safe by construction: the words. Nothing here may reach for Node,
   // or for any package at all.
   i18n: { siblings: [], node: false, packages: false },
-  // Browser-safe by construction: the wire. Types only — the chat turn and the
-  // shape of what the server hands the browser. The same rules as the words.
-  api: { siblings: [], node: false, packages: false },
   // The model both the CLI and the server work on. Node is fine; the browser is
   // not a consumer of it.
   core: { siblings: ['i18n'], node: true, packages: false },
-  // The browser app. It talks to the server over HTTP and shares the words and
-  // the wire, but never imports the server or the model directly.
-  client: { siblings: ['i18n', 'api'], node: false, packages: true },
-  // The HTTP + agent side.
-  server: { siblings: ['core', 'i18n', 'api'], node: true, packages: ['playwright'] },
+  // The browser app. It talks to the server over HTTP and shares the words, but
+  // never imports the server or the model directly.
+  client: { siblings: ['i18n'], node: false, packages: true },
+  // The HTTP side.
+  server: { siblings: ['core', 'i18n'], node: true, packages: ['playwright'] },
   // The CLI: everything above, because `serve` starts the server.
   bin: { siblings: ['server', 'core', 'i18n'], node: true, packages: false },
 };

@@ -392,7 +392,7 @@ What this room promises.
 \`\`\`gherkin
 Feature: ${room.name}
 
-  @${room.name}-1
+  @${room.name}-1 part=primary "Does the one thing this room is for"
   Scenario: the happy path
     Given the ${room.name} screen is open
     When the person does the one thing it is for
@@ -418,15 +418,9 @@ async function buildFixture() {
         artifact: 'index.html',
         docs: ['BRIEF.md', 'SPEC.md', 'BEHAVIOUR.md'],
         lang: 'en',
+        kind: 'mock',
         // 16:10, the shape a dashboard card is: the whole screen, uncropped.
         thumbnail: { device: 'pc' },
-        agent: {
-          adapter: 'opencode',
-          command: 'opencode',
-          agent: 'build',
-          model: 'openrouter/anthropic/claude-sonnet-4',
-          standalone: true,
-        },
       },
       null,
       2,
@@ -439,9 +433,12 @@ async function buildFixture() {
     await writeFile(join(dir, 'BRIEF.md'), brief(room));
     await writeFile(join(dir, 'SPEC.md'), spec(room));
     await writeFile(join(dir, 'BEHAVIOUR.md'), behaviour(room));
+    // Mark the primary action so the callout in BEHAVIOUR.md has something to
+    // point at — the same convention a real room follows.
+    const body = room.body.replace('<button', '<button data-part="primary"');
     await writeFile(
       join(dir, 'index.html'),
-      htmlPage(room.fields.title, nav(room.fields.title), room.body),
+      htmlPage(room.fields.title, nav(room.fields.title), body),
     );
   }
 }
@@ -517,15 +514,8 @@ export async function captureReadmeShots(browser, { outDir = defaultOutDir } = {
       await page.locator('main a[href="/rooms/checkout"]').first().click();
       await page.waitForTimeout(800);
     });
-    // A room: chat beside the artifact.
+    // A room: the framed mock, its callouts, and the brief · spec · behaviour rail.
     await shot('room', '/rooms/checkout');
-    // The docs tab: the rendered brief, beside the chat.
-    await shot('room-docs', '/rooms/checkout', async (page) => {
-      await page.getByRole('tab', { name: 'BRIEF' }).click();
-      await page.waitForTimeout(500);
-    });
-    // Settings: which agent to run, and with which model.
-    await shot('settings', '/settings');
     // The same dashboard, the other scheme.
     await shot('dashboard-dark', '/', async (page) => {
       await page.getByRole('button', { name: 'Dark theme' }).click();
