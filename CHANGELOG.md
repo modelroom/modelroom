@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.10.0](https://github.com/modelroom/modelroom/compare/modelroom-v0.9.0...modelroom-v0.10.0) (2026-11-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* the agent runtime, the chat, the session and the settings page are gone. modelroom is a viewer and a convention now: the agent is run by the project's own tooling against the layer's files.
+
+### Features
+
+* modelroom v2 — a room as a framed mock, with behaviour callouts ([#67](https://github.com/modelroom/modelroom/issues/67)) ([09d77ca](https://github.com/modelroom/modelroom/commit/09d77caf760e9ecffbbecd19664b865127d1e21a))
+* the v2 follow-ups — convention, frames, callout a11y, flow nav, and modelroom over MCP ([#71](https://github.com/modelroom/modelroom/issues/71)) ([d0588e7](https://github.com/modelroom/modelroom/commit/d0588e7392d099d1aa0676273884f3cd30e84447))
+
 ## [0.9.0](https://github.com/modelroom/modelroom/compare/modelroom-v0.8.1...modelroom-v0.9.0) (2026-10-22)
 
 
