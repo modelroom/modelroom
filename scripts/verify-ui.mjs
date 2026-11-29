@@ -251,6 +251,20 @@ try {
     'room: hovering a rail row lights its marker',
   );
 
+  // The view mode: `spec` shows the behaviour, `mock` is the screen alone.
+  await artifactPage.locator('[aria-label="View"]').getByText('Mock', { exact: true }).click();
+  await artifactPage.waitForTimeout(300);
+  check(
+    (await artifactPage.locator('.mr-marker').count()) === 0,
+    'room: Mock mode hides the behaviour markers',
+  );
+  await artifactPage.locator('[aria-label="View"]').getByText('Spec', { exact: true }).click();
+  await artifactPage.waitForTimeout(300);
+  check(
+    (await artifactPage.locator('.mr-marker').count()) >= 1,
+    'room: Spec mode brings them back',
+  );
+
   // The device picker switches the frame.
   const frameKind = () => artifactPage.locator('.mr-frame').first().getAttribute('data-frame');
   const beforeFrame = await frameKind();
@@ -654,8 +668,9 @@ try {
       'persist: the user tab is still selected',
     );
 
-    // The artifact's own link walks to the next room's screen, in the preview.
-    // Written after the dashboard checks so no thumbnail render disturbs them.
+    // The artifact's own link walks to the next room, and the whole room follows
+    // it: the address, the header and the rail become that room's, so what a
+    // reviewer reads is always what is on screen.
     await writeFile(
       join(fixture, 'rooms', 'login', 'index.html'),
       '<a href="../top/index.html">Go to top</a>\n',
@@ -664,22 +679,24 @@ try {
     await flowPage.goto(`${flowUrl}/rooms/login`, { waitUntil: 'networkidle' });
     await flowPage.waitForTimeout(700);
     await flowPage.frameLocator('iframe').getByText('Go to top').click();
-    await flowPage.waitForTimeout(700);
-    check(
-      (await flowPage.getByRole('button', { name: 'Back to this room' }).count()) >= 1,
-      'artifact: a link inside the preview walks to the next room',
-    );
+    await flowPage.waitForURL('**/rooms/top', { timeout: 10000 }).catch(() => {});
+    await flowPage.waitForTimeout(900);
     const frame = flowPage.frames().find((f) => f !== flowPage.mainFrame());
     check(
       String(frame?.url()).includes('/files/rooms/top/index.html'),
-      'artifact: the frame moved to the next room’s screen',
+      'artifact: a link inside the preview walks to the next room’s screen',
       String(frame?.url()),
     );
-    await flowPage.getByRole('button', { name: 'Back to this room' }).click();
-    await flowPage.waitForTimeout(700);
     check(
-      (await flowPage.getByRole('button', { name: 'Back to this room' }).count()) === 0,
-      'artifact: back returns to this room’s own screen',
+      flowPage.url().includes('/rooms/top'),
+      'artifact: the room follows the link (address)',
+      flowPage.url(),
+    );
+    const followedTitle = await flowPage.title();
+    check(
+      followedTitle.toLowerCase().includes('top'),
+      'artifact: the header follows the link',
+      followedTitle,
     );
 
     check(flowErrors.length === 0, 'flow dashboard: console is clean', flowErrors.join(' | '));

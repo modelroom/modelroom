@@ -15,12 +15,31 @@ import { ServerStatus, ToneBadge, toneForStatus } from '../components/Status.tsx
 import { ThemeToggle } from '../components/ThemeToggle.tsx';
 import { RoomActions } from './RoomActions.tsx';
 
+const roomFromPath = (): string =>
+  decodeURIComponent(location.pathname.replace(/^\/rooms\//, '').split('?')[0] ?? '');
+
 export function RoomApp() {
   const { t } = useI18n();
-  const room = decodeURIComponent(location.pathname.replace(/^\/rooms\//, '').split('?')[0] ?? '');
+  const [room, setRoom] = useState<string>(roomFromPath);
   const [data, setData] = useState<RoomResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { status, connected } = useServerEvents();
+
+  // A link inside the mock walks the room itself, so the address bar follows and
+  // back returns to the room you came from.
+  useEffect(() => {
+    const onPop = () => setRoom(roomFromPath());
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+  const navigate = useCallback(
+    (next: string) => {
+      if (!next || next === room) return;
+      history.pushState(null, '', `/rooms/${encodeURIComponent(next)}`);
+      setRoom(next);
+    },
+    [room],
+  );
 
   const reload = useCallback(() => {
     void (async () => {
@@ -138,6 +157,8 @@ export function RoomApp() {
           docs={config.docs}
           info={data.room}
           devices={config.devices}
+          names={data.names}
+          onNavigate={navigate}
         />
       </AppShell.Main>
     </AppShell>

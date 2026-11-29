@@ -5,15 +5,27 @@
 // state — which promise is active, which is hovered — lives here so a marker on
 // the artifact and its row in the rail light each other up, and the leader line
 // between them is drawn over both panes.
+//
+// Two modes: `mock` is the screen alone, `spec` adds the behaviour — the markers,
+// the leader lines and the emphasis. The choice is remembered per browser.
+//
+// A link inside the mock can walk to another room; `onNavigate` hands that room
+// to whoever owns the address, and the surface reloads as it.
 
 import { useState } from 'react';
 import { Box } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import type { DeviceInfo, RoomInfo } from '../lib/api.ts';
+import { load, save } from '../lib/storage.ts';
 import { Connectors } from './Connectors.tsx';
 import { PreviewStage } from './PreviewStage.tsx';
 import { RoomRail } from './RoomRail.tsx';
 import { Split, SplitHandle, SplitPanel } from './Split.tsx';
+
+/** `mock` shows the screen alone; `spec` shows the behaviour over it. */
+export type SurfaceMode = 'mock' | 'spec';
+
+const MODE_KEY = 'modelroom.mode';
 
 export interface RoomSurfaceProps {
   room: string;
@@ -22,6 +34,10 @@ export interface RoomSurfaceProps {
   docs: string[];
   info: RoomInfo;
   devices: DeviceInfo[];
+  /** Every room's name: a link inside the mock may walk to another one. */
+  names?: string[];
+  /** Follow a link inside the mock: the surface reloads as that room. */
+  onNavigate?: (room: string) => void;
   /** the dashboard drawer: no make-png, tighter rail */
   compact?: boolean;
 }
@@ -33,11 +49,22 @@ export function RoomSurface({
   docs,
   info,
   devices,
+  names,
+  onNavigate,
   compact,
 }: RoomSurfaceProps) {
   const [active, setActive] = useState<string | null>(null);
   const [hover, setHover] = useState<string | null>(null);
+  const [mode, setMode] = useState<SurfaceMode>(() => {
+    const stored = load<SurfaceMode | null>(MODE_KEY, null);
+    return stored === 'mock' || stored === 'spec' ? stored : 'spec';
+  });
   const narrow = useMediaQuery('(max-width: 900px)');
+
+  const chooseMode = (next: SurfaceMode) => {
+    setMode(next);
+    save(MODE_KEY, next);
+  };
 
   const preview = (
     <PreviewStage
@@ -46,6 +73,10 @@ export function RoomSurface({
       artifact={artifact}
       info={info}
       devices={devices}
+      names={names}
+      onNavigate={onNavigate}
+      mode={mode}
+      onMode={chooseMode}
       active={active}
       hover={hover}
       onActivate={setActive}
@@ -87,7 +118,7 @@ export function RoomSurface({
   }
 
   return (
-    <Connectors enabled lit={active ?? hover}>
+    <Connectors enabled={mode === 'spec'} lit={active ?? hover}>
       <Split
         orientation="horizontal"
         autoSaveId={`modelroom.surface.${compact ? 'compact' : 'full'}`}

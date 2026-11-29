@@ -33,6 +33,13 @@ export interface PreviewStageProps {
   artifact: string;
   info: RoomInfo;
   devices: DeviceInfo[];
+  /** Every room's name: a link inside the mock may walk to another one. */
+  names?: string[];
+  /** Follow a link inside the mock: the surface reloads as that room. */
+  onNavigate?: (room: string) => void;
+  /** `mock` shows the screen alone; `spec` adds the behaviour callouts. */
+  mode: 'mock' | 'spec';
+  onMode: (mode: 'mock' | 'spec') => void;
   active: string | null;
   hover: string | null;
   onActivate: (id: string | null) => void;
@@ -47,6 +54,10 @@ export function PreviewStage({
   artifact,
   info,
   devices,
+  names,
+  onNavigate,
+  mode,
+  onMode,
   active,
   hover,
   onActivate,
@@ -114,15 +125,31 @@ export function PreviewStage({
     }
   }, []);
 
+  // A link inside the mock can walk to another room's screen. When it does, the
+  // whole surface follows — the header, the rail and the callouts become that
+  // room's — so what a reviewer reads is always what is on screen. A screen that
+  // is not another room's artifact keeps the way back instead.
   const onFrameLoad = useCallback(() => {
     measureHeight();
+    let path = '';
     try {
-      const path = iframe.current?.contentWindow?.location.pathname ?? '';
-      setNavigated(Boolean(path) && path !== `/files/${roomsPath}/${room}/${artifact}`);
+      path = iframe.current?.contentWindow?.location.pathname ?? '';
     } catch {
       setNavigated(true); // cross-origin: it certainly left
+      return;
     }
-  }, [artifact, measureHeight, room, roomsPath]);
+    const own = `/files/${roomsPath}/${room}/${artifact}`;
+    const prefix = `/files/${roomsPath}/`;
+    const rest = path.startsWith(prefix) ? path.slice(prefix.length) : '';
+    const cut = rest.indexOf('/');
+    const next = cut > 0 ? decodeURIComponent(rest.slice(0, cut)) : '';
+    if (path !== own && next && next !== room && names?.includes(next) && onNavigate) {
+      setNavigated(false);
+      onNavigate(next);
+      return;
+    }
+    setNavigated(Boolean(path) && path !== own);
+  }, [artifact, measureHeight, room, roomsPath, names, onNavigate]);
 
   useServerEvent<{ room: string }>('render-done', (data) => {
     if (data.room && data.room !== room) return;
@@ -199,6 +226,16 @@ export function PreviewStage({
         py={6}
         style={{ borderBottom: '1px solid var(--mantine-color-default-border)', flexShrink: 0 }}
       >
+        <SegmentedControl
+          size="xs"
+          value={mode}
+          onChange={(value) => onMode(value as 'mock' | 'spec')}
+          data={[
+            { value: 'mock', label: t('mode.mock') },
+            { value: 'spec', label: t('mode.spec') },
+          ]}
+          aria-label={t('mode.label')}
+        />
         <SegmentedControl
           size="xs"
           value={deviceInfo?.name}
@@ -330,17 +367,19 @@ export function PreviewStage({
                 />
               </DeviceFrame>
             </Box>
-            <BehaviourOverlay
-              iframe={iframe}
-              promises={promises}
-              scale={scale}
-              frameOffset={frameOffset}
-              active={active}
-              hover={hover}
-              onActivate={onActivate}
-              onHover={onHover}
-              nonce={nonce}
-            />
+            {mode === 'spec' && (
+              <BehaviourOverlay
+                iframe={iframe}
+                promises={promises}
+                scale={scale}
+                frameOffset={frameOffset}
+                active={active}
+                hover={hover}
+                onActivate={onActivate}
+                onHover={onHover}
+                nonce={nonce}
+              />
+            )}
           </Box>
         )}
       </Box>

@@ -217,6 +217,9 @@ without asking.`,
   'preview.maximize': 'Maximize',
   'preview.minimize': 'Minimize',
   'preview.noArtifact': 'No artifact yet — {artifact}.',
+  'mode.label': 'View',
+  'mode.mock': 'Mock',
+  'mode.spec': 'Spec',
 
   // ── dashboard ──────────────────────────────────────────────────────────────
   'dashboard.search': 'Search rooms, docs, tags…  ( / )',
@@ -588,6 +591,9 @@ BEHAVIOUR.md、そして artifact を置きます。artifact の png は room �
   'preview.maximize': '最大化',
   'preview.minimize': '元に戻す',
   'preview.noArtifact': 'artifact はまだありません — {artifact}。',
+  'mode.label': '表示',
+  'mode.mock': 'モック',
+  'mode.spec': '仕様',
 
   // ── dashboard ──────────────────────────────────────────────────────────────
   'dashboard.search': 'room、docs、tags を検索…（ / ）',
