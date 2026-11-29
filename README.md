@@ -227,6 +227,25 @@ modelroom render --all          # bring every room's index.png up to date
 modelroom render --all --check   # CI: is a snapshot out of date?
 ```
 
+## Upgrading to 0.10
+
+0.10 is a breaking change to the tool's surface, not to the convention. **Nothing in the layer
+changes** — `modelroom.json`, `AGENTS.md`, `DESIGN.md` and the rooms are untouched.
+
+- **The `agent` block is ignored.** Unknown config keys are ignored, so it can stay or be
+  removed; nothing reads it.
+- **Local state is ignored.** `.modelroom/state.json`'s `sessions` and `settings` are no longer
+  read. Delete `.modelroom/` to start clean; the render record and the update check rebuild.
+- **The HTTP surface shrank.** `/api/chat*`, `/api/session*`, `/api/settings` and `PUT /api/doc`
+  are gone. A script that wrote a doc through `PUT /api/doc` writes the file instead.
+- **`modelroom update`** refreshes the generated `AGENTS.md` and the three skills, as before.
+- **To get callouts**, mark an element with `data-part="<name>"` and give the promise
+  `part=<name>` — `@sign-in-1 part=submit "Checks the details and signs in"`. See
+  [`docs/02-convention.md`](docs/02-convention.md).
+
+The same notes, next to the routes they describe, are in
+[`docs/03-cli.md`](docs/03-cli.md#upgrading-to-010).
+
 ## Development
 
 ```bash
