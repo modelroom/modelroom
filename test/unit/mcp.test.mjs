@@ -369,6 +369,44 @@ test('errors are JSON-RPC errors where they belong and tool errors where they be
   }
 });
 
+test('a layer without DESIGN.md, and a room without an artifact, say so', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'mr-mcp-bare-'));
+  try {
+    await writeFile(
+      join(dir, 'modelroom.json'),
+      JSON.stringify({ root: '.', rooms: 'rooms', artifact: 'index.html', docs: ['BRIEF.md'] }) +
+        '\n',
+    );
+    const bare = join(dir, 'rooms', 'bare');
+    await mkdir(bare, { recursive: true });
+    await writeFile(join(bare, 'BRIEF.md'), '---\ntitle: Bare\n---\n# Bare\n');
+    const server = await createMcpServer({ cwd: dir });
+
+    // No DESIGN.md: the design tool is honest about the gap, not empty.
+    const design = await tool(server, 'get_design', {});
+    assert.equal(design.exists, false);
+    assert.equal(design.tokenSource, null);
+    assert.match(design.note, /No DESIGN.md/);
+
+    // No artifact: nothing to resolve, and the room record says why.
+    const detail = await tool(server, 'get_room', { room: 'bare' });
+    assert.match(detail.notes.join(' '), /no index.html/);
+    const part = await tool(server, 'resolve_part', { room: 'bare', part: 'submit' });
+    assert.equal(part.found, false);
+    assert.deepEqual(part.styles.inline, []);
+    assert.deepEqual(part.styles.stylesheets, []);
+
+    // `initialize` without a version answers with the server's own.
+    const init = await call(server, 1, 'initialize', {});
+    assert.equal(typeof init.protocolVersion, 'string');
+
+    // A notification for an unknown method is still silent, not an error line.
+    assert.equal(await server.handle({ jsonrpc: '2.0', method: 'nope' }), null);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test('the stdio transport frames JSON-RPC lines and answers in kind', async () => {
   const dir = await layer();
   try {
