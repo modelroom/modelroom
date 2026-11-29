@@ -40,6 +40,27 @@ When there is a newer modelroom, `serve` says so once — after the banner, when
 lands — and the dashboard shows the same notice with the command that fits this project. It
 is a notice, never an install; see **Knowing a newer one exists** under `update`.
 
+## Upgrading to 0.10
+
+0.10 is a breaking change to the tool's surface, not to the convention. **Nothing in the layer
+changes** — `modelroom.json`, `AGENTS.md`, `DESIGN.md` and the rooms are untouched.
+
+- **The `agent` block is ignored.** Unknown config keys are ignored, so it can stay or be
+  removed; nothing reads it.
+- **Local state is ignored.** `.modelroom/state.json`'s `sessions` and `settings` are no longer
+  read. Delete `.modelroom/` to start clean; the render record and the update check rebuild.
+- **The HTTP surface shrank.** `/api/chat*`, `/api/session*` and `/api/settings` are gone, and
+  so is `PUT /api/doc`. The API reads rooms and docs (`GET /api/rooms`, `GET /api/doc`, …) and
+  writes a room only through the CLI's own code (`core/roomops.ts`) — the routes above. A script
+  that wrote a doc through `PUT /api/doc` writes the file instead.
+- **`modelroom update`** refreshes the generated `AGENTS.md` and the three skills, as before.
+- **To get callouts**, give an element `data-part="<name>"` and its `BEHAVIOUR.md` promise
+  `part=<name>` — `@sign-in-1 part=submit "Checks the details and signs in"`. See
+  `02-convention.md`, "Behaviour as callouts".
+
+The same notes, in the README, are at
+[Upgrading to 0.10](../README.md#upgrading-to-010).
+
 ## init
 
 Creates the design layer in `modelroom/` and keeps local state outside it:

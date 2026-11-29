@@ -15,7 +15,13 @@ import {
   type FrontmatterIssue,
   type FrontmatterValue,
 } from './frontmatter.ts';
-import { resolveDeviceName, type DeviceRegistry } from './device.ts';
+import {
+  resolveDevice,
+  resolveDeviceName,
+  resolveFrame,
+  type DeviceRegistry,
+  type FrameKind,
+} from './device.ts';
 import { parseBehaviour, type BehaviourPromise } from './behaviour.ts';
 
 const isRoomName = (s: unknown): s is string =>
@@ -68,6 +74,11 @@ export interface RoomInfo {
   createdAt: number;
   /** The device this room's snapshot renders at: its own, else the project's. */
   device: string;
+  /**
+   * The frame the room draws at that device: the device's own frame when it
+   * names one, else the room's frontmatter `frame`, else the width.
+   */
+  frame: FrameKind;
   hasArtifact: boolean;
   hasThumb: boolean;
   /** The artifact changed after its snapshot: the committed png is out of date. */
@@ -247,6 +258,15 @@ export async function roomInfo(cfg: RoomsConfig, name: string): Promise<RoomInfo
     (newest, doc) => (doc.frontmatter.device !== undefined ? Math.max(newest, doc.mtime) : newest),
     0,
   );
+  // The device's own frame is the explicit term: a device that names a frame
+  // wins over the room's, and the room's wins over the width. The frame and the
+  // device are resolved together, so the preview and the renderer agree.
+  const deviceName = resolveDeviceName(
+    cfg.devices,
+    typeof fields.device === 'string' ? fields.device : null,
+    cfg.thumbnail?.device,
+  );
+  const device = resolveDevice(cfg.devices, deviceName);
 
   return {
     name,
@@ -266,11 +286,8 @@ export async function roomInfo(cfg: RoomsConfig, name: string): Promise<RoomInfo
     updatedAt,
     sortAt: parseUpdatedAt(fields.updated_at) ?? updatedAt,
     createdAt: born.length ? Math.min(...born) : 0,
-    device: resolveDeviceName(
-      cfg.devices,
-      typeof fields.device === 'string' ? fields.device : null,
-      cfg.thumbnail?.device,
-    ),
+    device: deviceName,
+    frame: resolveFrame(cfg.devices?.[deviceName]?.frame, fields.frame, device.width),
     hasArtifact,
     hasThumb,
     // The artifact is the source of the snapshot: when it moved, or a doc that

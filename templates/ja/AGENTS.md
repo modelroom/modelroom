@@ -54,10 +54,20 @@ artifact をディスクから描画するときも、配信されるときも�
    相対パスで読み込みます。
 4. `SPEC.md` に、artifact を見れば分かることを書き直さないでください。同じ約束を2つの
    ファイルにコピーせず、id（`@verb-1`）で参照します。
-5. 画面上の要素についての約束は、`BEHAVIOUR.md` でその要素を名指しします —
-   `@verb-1 part=submit "短いコールアウト"` — そして `index.html` のその要素に
-   `data-part="submit"` を付けます。ツールはその上にコールアウトを描き、`{{cli}} check`
-   は `part` に対応する `data-part` がないときに警告します。
+5. 画面上の要素についての約束は、名前で結びつけます。`index.html` のその要素に
+   `data-part="submit"`（小文字のスラッグ、`^[a-z][a-z0-9-]*$`）を付け、`BEHAVIOUR.md` の
+   約束でその名前を書きます:
+
+   ```gherkin
+   @sign-in-1 part=submit "Checks the details and signs in"
+   Scenario: correct credentials
+   ```
+
+   ツールはその要素に番号付きのマーカーを描き、コールアウトをレールに並べます。どちらかに
+   ホバーすると相手が強調されます。`part` とコールアウトはどちらも任意です — `part` のない
+   約束も一覧には出ますが、マーカーは描かれません。このフックはメタデータで、artifact の
+   見た目は変えません。`{{cli}} check` は `part` に対応する `data-part` がないとき、2つの
+   要素が同じ名前を共有するときに警告し、スラッグでない名前では失敗します。
 6. 実際のシステムが必要とする約束（レコード、タイムスタンプ、権限）は、このレイヤーには
    置きません。
 7. `index.html` を変えたら `{{cli}} render <room>` を実行し、`index.png` を一致
@@ -90,8 +100,9 @@ main には最終の1枚だけが残り、中間の画像は git が回収しま
 - ダッシュボードに状態を出したいときは、`BRIEF.md` に `status: draft|review|adopted` を
   足します。`adopted` に変えるのは人間の判断で、あなたの判断ではありません。
 - この room がプロジェクトの既定の画面でない場合は、`BRIEF.md` に `device: <name>` を
-  書きます。名前は `sp`、`tablet`、`pc` と、`modelroom.json` が定義したものです。
-  スナップショットはそのデバイスで描画されます。
+  書きます。名前は `sp`、`tablet`、`pc` と、実機のプリセット `iphone-15`、`ipad`、
+  `macbook`、`pixel-8`（それぞれ実寸と専用のフレームを持ちます）、そして
+  `modelroom.json` が定義したものです。スナップショットはそのデバイスで描画されます。
 - フローの一部である room は、`app: <name>`（自由記述 — `user`、`admin`、`user-legacy`）で
   アプリケーションを、`next: <room>` で主要な次の画面を1つ書きます。ダッシュボードの
   app タブと flow ビューはこれらから作られます。`next` は同じ `app` の中で保ちます。

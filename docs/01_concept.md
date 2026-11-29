@@ -19,6 +19,16 @@ about. Nothing in the room is a production screen, and nothing in it pretends to
 Everything below follows from that one property: because a room is not the real thing, the
 promises that only the real thing can keep live somewhere else.
 
+## Two modes: Mock and Spec
+
+The tool shows a room in one of two modes. **Mock** is the screen alone: the artifact in its
+device frame, with nothing drawn over it. **Spec** adds the behaviour on the screen — the
+numbered markers and the leader lines that tie each promise in `BEHAVIOUR.md` to the element it
+names. The rail is the same in both: the brief, the spec and the behaviour are the room's text,
+so `Mock` hides only the on-screen annotation and keeps the behaviour section. The default is
+**Spec**, remembered per browser (`localStorage` `modelroom.mode`). What the layer makes is a
+separate setting, `kind` in `modelroom.json` (`mock` by default; see the CLI doc).
+
 ## Layers and who each file is shown to
 
 Files are named by **what they are**, and each one has one audience. The audience decides

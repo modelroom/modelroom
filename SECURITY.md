@@ -11,15 +11,19 @@ acknowledgement within a few days.
 
 ## Scope
 
-modelroom runs locally and binds to `127.0.0.1` by default. It serves your repository read-only
-and writes only the room docs listed in `cfg.docs`. The guards that matter:
+modelroom runs locally and binds to `127.0.0.1` by default. **It runs no agent and no chat
+product**: you run your own coding agent against the layer's files, and modelroom serves what
+those files say. The only file it writes is a room's snapshot (`index.png`), produced by the
+renderer next to the artifact it belongs to — never by a request. The guards that matter:
 
 - path traversal and dotfiles are refused (`withinRoot` in `server/http.ts`)
 - served artifacts are byte-identical to disk; no scripts are injected
-- the agent adapter spawns the CLI you configure, with your environment
+- the room write routes (`/api/rooms`, `/api/rooms/rename`, `/api/rooms/remove`) run the CLI's
+  own code (`core/roomops.ts`) and nothing else; every other route answers 403 or 404
 
-Findings in these areas are in scope. Vulnerabilities in a coding agent you connect (OpenCode,
-Claude Code, …) are theirs, not modelroom's — but tell us if modelroom makes them worse.
+Findings in these areas are in scope. Vulnerabilities in a coding agent you run alongside
+modelroom (OpenCode, Claude Code, …) are theirs, not modelroom's — but tell us if modelroom
+makes them worse.
 
 ## Supported versions
 

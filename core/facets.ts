@@ -18,6 +18,11 @@ export const NOT_FACETS = new Set([
   'deprecated',
   // A pointer to the next room in the flow, not a value to narrow by.
   'next',
+  // Shape and render settings, shown on the card or read by the renderer —
+  // never a value to narrow by, however much rooms disagree (docs/02-convention.md).
+  'version',
+  'device',
+  'frame',
 ]);
 
 /** How many values before a control stops being useful. */

@@ -52,15 +52,19 @@ function BrowserChrome({ path }: { path?: string }) {
         <i />
       </span>
       <span className="mr-chrome-tab">mock</span>
-      <span className="mr-chrome-address">
+      {/* The address bar carries the room's path: it is what makes the frame
+       * read as a browser rather than a floating card, and it is the one place
+       * the artifact's real address is visible while the callouts are on. */}
+      <span className="mr-chrome-address" title={path}>
         <span className="mr-chrome-address-scheme" aria-hidden>
           ⌂
         </span>
-        {path}
+        <span className="mr-chrome-address-path">{path}</span>
       </span>
       <span className="mr-chrome-cluster" aria-hidden>
         <i />
         <i />
+        <i className="mr-chrome-reload" />
       </span>
     </div>
   );

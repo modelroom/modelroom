@@ -256,15 +256,21 @@
   background-color: light-dark(var(--mantine-color-gray-4), var(--mantine-color-dark-3));
 }
 
-/* The browser's top bar: traffic lights, a tab, an address bar, a right cluster. */
+/* The browser's top bar: traffic lights, a tab, an address bar, a right cluster.
+ * It follows the colour scheme — a light bar on light, a genuinely dark one on
+ * dark — with a hairline under it and a soft top highlight, so it reads as a
+ * raised bar rather than a flat strip. The height is the `top` metric in
+ * `DeviceFrame.tsx#CHROME`. */
 .mr-chrome {
   flex: none;
   display: flex;
   align-items: center;
   gap: 10px;
+  height: 38px;
   padding: 0 12px;
-  background-color: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-5));
+  background-color: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-7));
   border-bottom: 1px solid var(--mantine-color-default-border);
+  box-shadow: inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.05));
 }
 
 .mr-chrome-lights {
@@ -312,17 +318,24 @@
   border: 1px solid var(--mantine-color-default-border);
   border-radius: 999px;
   padding: 3px 12px;
+}
+
+/* The path is the one thing that can be long, so it — not the bar — shrinks. */
+.mr-chrome-address-path {
+  min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
 .mr-chrome-address-scheme {
+  flex: none;
   color: var(--mantine-color-dimmed);
 }
 
 .mr-chrome-cluster {
   display: inline-flex;
+  align-items: center;
   gap: 6px;
 }
 
@@ -331,6 +344,14 @@
   height: 12px;
   border-radius: 3px;
   background-color: var(--mantine-color-default-border);
+}
+
+/* The right cluster's reload: a ring with a gap, so the bar reads as a browser. */
+.mr-chrome-cluster i.mr-chrome-reload {
+  border-radius: 999px;
+  border: 2px solid var(--mantine-color-default-border);
+  border-top-color: transparent;
+  background-color: transparent;
 }
 
 /* ── the callouts ────────────────────────────────────────────────────────────
@@ -361,7 +382,10 @@
   border-radius: 999px;
   border: 2px solid var(--mantine-color-body);
   background-color: var(--mantine-primary-color-filled);
-  color: var(--mantine-primary-color-contrast, #fff);
+  /* The number is text on the fill, so it has to clear 4.5:1. The primary and
+   * the danger fills are both dark in the light scheme and both light in the
+   * dark one, so one text colour per scheme covers the marker in every state. */
+  color: light-dark(#fff, #000);
   font-family: var(--mr-mono);
   font-size: 11px;
   font-weight: 600;
@@ -369,11 +393,19 @@
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
 }
 
+/* The lit marker is the danger colour — the scheme's own danger, so it clears
+ * 3:1 on the panel in both (see `--mr-danger`). */
 .mr-marker-lit .mr-marker-dot,
-.mr-marker-dot:hover,
+.mr-marker-dot:hover {
+  background-color: var(--mr-danger);
+}
+
+/* Keyboard focus gets a ring of its own, drawn over the artifact, so a tabbing
+ * user can always see which marker they are on. */
 .mr-marker-dot:focus-visible {
-  background-color: var(--mantine-color-danger-6);
-  outline: none;
+  background-color: var(--mr-danger);
+  outline: 2px solid var(--mantine-color-text);
+  outline-offset: 2px;
 }
 
 /* ── the leader lines ────────────────────────────────────────────────────────
@@ -412,7 +444,7 @@
 }
 
 .mr-connector-lit {
-  stroke: var(--mantine-color-danger-6);
+  stroke: var(--mr-danger);
   stroke-width: 2;
   opacity: 1;
 }
