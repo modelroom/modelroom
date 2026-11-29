@@ -33,6 +33,8 @@ const RESERVED_TYPES: Record<string, string[]> = {
   deprecated: ['boolean'],
   superseded_by: ['string'],
   device: ['string'],
+  /** How the preview draws the device; defaults to the device's own frame. */
+  frame: ['string'],
   /** The main transition: the next room in the flow. See `docs/02-convention.md`. */
   next: ['string'],
   /** Which application a room belongs to; the flow view groups by it. */
