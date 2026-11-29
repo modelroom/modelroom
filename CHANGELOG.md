@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.1](https://github.com/modelroom/modelroom/compare/modelroom-v0.10.0...modelroom-v0.10.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* **security:** close the two code-scanning alerts, and gate main ([#72](https://github.com/modelroom/modelroom/issues/72)) ([7f7482e](https://github.com/modelroom/modelroom/commit/7f7482ed279deb68bb63a0e7e33730f80dbfa9f1))
+
 ## [0.10.0](https://github.com/modelroom/modelroom/compare/modelroom-v0.9.0...modelroom-v0.10.0) (2026-11-29)
 
 
