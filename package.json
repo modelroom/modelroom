@@ -4,15 +4,11 @@
   "description": "A local workspace to design UI screens with any coding agent — one room per screen: BRIEF, SPEC, BEHAVIOUR and the artifact.",
   "keywords": [
     "agent-agnostic",
-    "ai-agents",
-    "claude-code",
-    "codex",
-    "coding-agents",
     "design",
     "design-system",
     "design-workflow",
     "live-preview",
-    "opencode",
+    "mockups",
     "spec-driven",
     "ui-design"
   ],
