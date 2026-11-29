@@ -52,10 +52,20 @@ look components and tokens up before writing markup.
    a framework into the room.
 4. Never restate in `SPEC.md` what can be seen in the artifact. Never copy a promise into
    two files; reference it by id (`@verb-1`) instead.
-5. When a promise is about an element on the screen, name it in `BEHAVIOUR.md` —
-   `@verb-1 part=submit "short callout"` — and mark that element in `index.html` with
-   `data-part="submit"`. The tool draws the callout over the element, and `{{cli}} check`
-   warns when a `part` has no matching `data-part`.
+5. When a promise is about an element on the screen, anchor it by name: mark the element in
+   `index.html` with `data-part="submit"` (a lowercase slug, `^[a-z][a-z0-9-]*$`) and name it
+   on the promise in `BEHAVIOUR.md`:
+
+   ```gherkin
+   @sign-in-1 part=submit "Checks the details and signs in"
+   Scenario: correct credentials
+   ```
+
+   The tool draws a numbered marker on that element and lists the callout in the rail; hovering
+   either lights the other. `part` and the callout are both optional — a promise with no `part`
+   is still listed, and draws no marker. The hook is metadata: it never changes how the artifact
+   looks. `{{cli}} check` warns when a `part` has no matching `data-part` or two elements share
+   one, and fails on a name that is not a slug.
 6. Promises that need the real system (records, timestamps, permissions) do not belong in
    this layer.
 7. After changing `index.html`, run `{{cli}} render <room>` so `index.png` matches.

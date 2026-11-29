@@ -54,10 +54,20 @@ artifact をディスクから描画するときも、配信されるときも�
    相対パスで読み込みます。
 4. `SPEC.md` に、artifact を見れば分かることを書き直さないでください。同じ約束を2つの
    ファイルにコピーせず、id（`@verb-1`）で参照します。
-5. 画面上の要素についての約束は、`BEHAVIOUR.md` でその要素を名指しします —
-   `@verb-1 part=submit "短いコールアウト"` — そして `index.html` のその要素に
-   `data-part="submit"` を付けます。ツールはその上にコールアウトを描き、`{{cli}} check`
-   は `part` に対応する `data-part` がないときに警告します。
+5. 画面上の要素についての約束は、名前で結びつけます。`index.html` のその要素に
+   `data-part="submit"`（小文字のスラッグ、`^[a-z][a-z0-9-]*$`）を付け、`BEHAVIOUR.md` の
+   約束でその名前を書きます:
+
+   ```gherkin
+   @sign-in-1 part=submit "Checks the details and signs in"
+   Scenario: correct credentials
+   ```
+
+   ツールはその要素に番号付きのマーカーを描き、コールアウトをレールに並べます。どちらかに
+   ホバーすると相手が強調されます。`part` とコールアウトはどちらも任意です — `part` のない
+   約束も一覧には出ますが、マーカーは描かれません。このフックはメタデータで、artifact の
+   見た目は変えません。`{{cli}} check` は `part` に対応する `data-part` がないとき、2つの
+   要素が同じ名前を共有するときに警告し、スラッグでない名前では失敗します。
 6. 実際のシステムが必要とする約束（レコード、タイムスタンプ、権限）は、このレイヤーには
    置きません。
 7. `index.html` を変えたら `{{cli}} render <room>` を実行し、`index.png` を一致

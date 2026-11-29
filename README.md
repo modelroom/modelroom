@@ -98,6 +98,18 @@ the right. The promises are numbered callouts pinned to the artifact.
 
 ![a room: the framed mock with callouts](docs/images/room.png)
 
+Two things make a room read as a mock: the **device frame** the artifact is drawn in, and the
+**callouts** that pin each promise to the element it names. A mock is **not** a production
+screen — it keeps no records, no server clock and no permissions; what needs the real system
+stays in the application. See `docs/01_concept.md`.
+
+The preview has two modes. **Mock** is the screen alone: the artifact in its frame, with nothing
+drawn over it. **Spec** adds the behaviour on the screen — the numbered markers and the leader
+lines that tie each promise to its element. The rail is the same in both, because the brief,
+the spec and the behaviour are the room's text; the default is **Spec**, remembered per browser.
+What the layer *makes* is a separate setting, `kind` — `mock`, `prototype` or `wireframe` — shown
+as a badge (see **Config**).
+
 **The flow** draws each app's screens and wires them by `next`, so a product's shape is one glance.
 
 ![the flow view](docs/images/flow.png)
