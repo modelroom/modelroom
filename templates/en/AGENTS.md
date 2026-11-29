@@ -98,8 +98,9 @@ and git collects the intermediate ones.
 - Add `status: draft|review|adopted` to `BRIEF.md` when you want the dashboard to show a
   state. Changing it to `adopted` is a human decision, not yours.
 - If this room is not the project's default screen, say so with `device: <name>` in
-  `BRIEF.md`. The names are `sp`, `tablet`, `pc`, plus whatever `modelroom.json` defines;
-  the snapshot is rendered at that device.
+  `BRIEF.md`. The names are `sp`, `tablet`, `pc`, plus the real presets `iphone-15`,
+  `ipad`, `macbook` and `pixel-8` — each a real box with its own frame — and whatever
+  `modelroom.json` defines; the snapshot is rendered at that device.
 - A room that is part of a flow names its application with `app: <name>` (free text —
   `user`, `admin`, `user-legacy`) and its one main next screen with `next: <room>`. The
   dashboard's app tabs and flow view are built from these; keep `next` inside its own `app`.

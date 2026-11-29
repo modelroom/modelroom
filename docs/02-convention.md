@@ -166,7 +166,8 @@ Reserved keys — shape only, never a fixed vocabulary:
 | `updated_at` | date string, or epoch ms | sort order (falls back to file mtime) |
 | `deprecated` | boolean | hidden unless archived is on |
 | `superseded_by` | string | a pointer to the room that replaced this one |
-| `device` | string | the device the snapshot renders at (`sp`, `tablet`, `pc`, or a name from `modelroom.json`) |
+| `device` | string | the device the snapshot renders at (`sp`, `tablet`, `pc`, `iphone-15`, `ipad`, `macbook`, `pixel-8`, or a name from `modelroom.json`) |
+| `frame` | string | how the preview draws that device: `browser`, `phone`, `tablet` or `none`; defaults to the device's own frame |
 | `next` | string | the main transition: the next room in the flow |
 | `app` | string | which application a room belongs to; the flow view groups by it |
 
@@ -197,9 +198,15 @@ disk or served:
 An absolute `/rooms/top/index.html` does not work: `/rooms/` is the tool's own address for a
 room, not a path to a file, and it breaks the disk case too.
 
-`device` is the one reserved key with a fixed vocabulary: it must name a device the
-project knows, because the renderer needs its width and height. `modelroom check` reports
-a name that does not resolve.
+`device` must name a device the project knows, because the renderer needs its width and
+height. `modelroom check` reports a name that does not resolve. Every project starts with
+the built-ins `sp`, `tablet` and `pc` plus the real hardware `iphone-15`, `ipad`, `macbook`
+and `pixel-8`, each with its own box and frame; `modelroom.json` may add or redefine any
+name.
+
+`frame` is how the preview draws the device, for when the width lies about the shape — a
+landscape phone, a foldable. It defaults to the device's own frame, and `none` draws a plain
+border.
 
 **Everything else is a facet.** Add `category: kiosk`, `platform: tablet`, or anything
 that helps you narrow the list; a string becomes a radio group or a select (built from

@@ -100,8 +100,9 @@ main には最終の1枚だけが残り、中間の画像は git が回収しま
 - ダッシュボードに状態を出したいときは、`BRIEF.md` に `status: draft|review|adopted` を
   足します。`adopted` に変えるのは人間の判断で、あなたの判断ではありません。
 - この room がプロジェクトの既定の画面でない場合は、`BRIEF.md` に `device: <name>` を
-  書きます。名前は `sp`、`tablet`、`pc` と、`modelroom.json` が定義したものです。
-  スナップショットはそのデバイスで描画されます。
+  書きます。名前は `sp`、`tablet`、`pc` と、実機のプリセット `iphone-15`、`ipad`、
+  `macbook`、`pixel-8`（それぞれ実寸と専用のフレームを持ちます）、そして
+  `modelroom.json` が定義したものです。スナップショットはそのデバイスで描画されます。
 - フローの一部である room は、`app: <name>`（自由記述 — `user`、`admin`、`user-legacy`）で
   アプリケーションを、`next: <room>` で主要な次の画面を1つ書きます。ダッシュボードの
   app タブと flow ビューはこれらから作られます。`next` は同じ `app` の中で保ちます。
