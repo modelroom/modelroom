@@ -4,26 +4,49 @@
 // rail — in `compact` form, with one way out that is not a back button: "open
 // room", which goes to the detail view. There is no chat and no editing here:
 // the browser never writes a room.
+//
+// A link inside the mock walks the drawer's own walk. The walk is the drawer's,
+// not the dashboard's address: the list stays where it is, and the drawer's
+// breadcrumb is the way back.
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Box, Button, Drawer, Group, Loader, Text } from '@mantine/core';
 import { getRoom, type RoomResponse } from '../lib/api.ts';
 import { useI18n } from '../lib/i18n.tsx';
 import { Icon } from './Icon.tsx';
+import { hrefFor, sameScreen, type Screen } from './PreviewStage.tsx';
 import { RoomSurface } from './RoomSurface.tsx';
 import { ToneBadge, toneForStatus } from './Status.tsx';
 
 export function RoomPreview({ room, onClose }: { room: string | null; onClose: () => void }) {
   const { t } = useI18n();
-  const [target, setTarget] = useState<string | null>(room);
+  const [walk, setWalk] = useState<Screen[]>(() => (room ? [{ room }] : []));
   const [data, setData] = useState<RoomResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // The list asks for a room; a link inside the mock moves the drawer to another
-  // one without leaving the list.
+  // one without leaving the list. A new room starts a new walk.
   useEffect(() => {
-    setTarget(room);
+    setWalk(room ? [{ room }] : []);
   }, [room]);
+
+  const screen = walk[walk.length - 1] ?? null;
+  const target = screen?.room ?? null;
+  const artifact = data?.config.artifact ?? 'index.html';
+
+  const navigate = useCallback((next: Screen) => {
+    setWalk((current) => {
+      const here = current[current.length - 1];
+      if (here && sameScreen(here, next)) return current;
+      return [...current, next];
+    });
+  }, []);
+
+  const walkTo = useCallback((index: number) => {
+    setWalk((current) =>
+      index >= 0 && index < current.length - 1 ? current.slice(0, index + 1) : current,
+    );
+  }, []);
 
   useEffect(() => {
     if (!target) return undefined;
@@ -36,7 +59,7 @@ export function RoomPreview({ room, onClose }: { room: string | null; onClose: (
         if (!alive) return;
         const maybe = response as unknown as { error?: string };
         if (maybe.error || !response.room) setError(maybe.error ?? t('room.cannotLoad'));
-        else setData(response);
+        else if (response.room.name === target) setData(response);
       } catch {
         if (alive) setError(t('room.cannotLoad'));
       }
@@ -47,7 +70,8 @@ export function RoomPreview({ room, onClose }: { room: string | null; onClose: (
   }, [target, t]);
 
   const info = data?.room;
-  const title = info?.title || target || '';
+  // The drawer's title follows the walk's screen, not the last room's data.
+  const title = info?.name === target ? info.title || target : (target ?? '');
 
   return (
     <Drawer
@@ -69,7 +93,7 @@ export function RoomPreview({ room, onClose }: { room: string | null; onClose: (
             ml="auto"
             mr="md"
             component="a"
-            href={target ? `/rooms/${encodeURIComponent(target)}` : '/'}
+            href={screen ? hrefFor(screen, artifact) : '/'}
             size="compact-xs"
             leftSection={<Icon name="arrow-right" size={13} />}
           >
@@ -84,22 +108,24 @@ export function RoomPreview({ room, onClose }: { room: string | null; onClose: (
             {error}
           </Text>
         </Box>
-      ) : !data ? (
+      ) : !data || !target || data.room.name !== target ? (
         <Group justify="center" p="xl">
           <Loader size="sm" />
         </Group>
       ) : (
         <Box style={{ flex: 1, minHeight: 0, display: 'flex' }}>
           <RoomSurface
-            key={target ?? ''}
-            room={target as string}
+            key={target}
+            room={target}
             roomsPath={data.config.rooms}
             artifact={data.config.artifact}
             docs={data.config.docs}
             info={data.room}
             devices={data.config.devices}
             names={data.names}
-            onNavigate={setTarget}
+            walk={walk}
+            onNavigate={navigate}
+            onWalk={walkTo}
             compact
           />
         </Box>

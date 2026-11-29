@@ -9,8 +9,10 @@
 // Two modes: `mock` is the screen alone, `spec` adds the behaviour — the markers,
 // the leader lines and the emphasis. The choice is remembered per browser.
 //
-// A link inside the mock can walk to another room; `onNavigate` hands that room
-// to whoever owns the address, and the surface reloads as it.
+// A link inside the mock can walk to another screen; `onNavigate` hands that
+// screen to whoever owns the address and the walk, and the surface reloads as it.
+// The walk's last screen is the one on view: its room is the header's, its state
+// is the iframe's.
 
 import { useState } from 'react';
 import { Box } from '@mantine/core';
@@ -18,7 +20,7 @@ import { useMediaQuery } from '@mantine/hooks';
 import type { DeviceInfo, RoomInfo } from '../lib/api.ts';
 import { load, save } from '../lib/storage.ts';
 import { Connectors } from './Connectors.tsx';
-import { PreviewStage } from './PreviewStage.tsx';
+import { PreviewStage, type Screen } from './PreviewStage.tsx';
 import { RoomRail } from './RoomRail.tsx';
 import { Split, SplitHandle, SplitPanel } from './Split.tsx';
 
@@ -36,8 +38,12 @@ export interface RoomSurfaceProps {
   devices: DeviceInfo[];
   /** Every room's name: a link inside the mock may walk to another one. */
   names?: string[];
-  /** Follow a link inside the mock: the surface reloads as that room. */
-  onNavigate?: (room: string) => void;
+  /** Follow a screen: a link inside the mock, or the next affordance. */
+  onNavigate?: (screen: Screen) => void;
+  /** Walk back to a screen already in the walk. */
+  onWalk?: (index: number) => void;
+  /** The walk that got here; the last screen is the one on view. */
+  walk?: Screen[];
   /** the dashboard drawer: no make-png, tighter rail */
   compact?: boolean;
 }
@@ -51,6 +57,8 @@ export function RoomSurface({
   devices,
   names,
   onNavigate,
+  onWalk,
+  walk,
   compact,
 }: RoomSurfaceProps) {
   const [active, setActive] = useState<string | null>(null);
@@ -75,6 +83,9 @@ export function RoomSurface({
       devices={devices}
       names={names}
       onNavigate={onNavigate}
+      onWalk={onWalk}
+      walk={walk}
+      state={walk?.[walk.length - 1]?.state}
       mode={mode}
       onMode={chooseMode}
       active={active}

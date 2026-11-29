@@ -265,10 +265,12 @@ try {
     'room: Spec mode brings them back',
   );
 
-  // The device picker switches the frame.
+  // The device picker switches the frame. The registry is seven devices now, so
+  // the picker is a Select rather than a segmented control: open it, then choose.
   const frameKind = () => artifactPage.locator('.mr-frame').first().getAttribute('data-frame');
   const beforeFrame = await frameKind();
-  await artifactPage.getByText('sp 390×844', { exact: true }).click();
+  await artifactPage.getByRole('combobox', { name: 'Device' }).click();
+  await artifactPage.getByRole('option', { name: 'sp 390×844', exact: true }).click();
   await artifactPage.waitForTimeout(300);
   const afterFrame = await frameKind();
   check(
@@ -587,7 +589,13 @@ try {
         .join('\n');
       await writeFile(join(dir, 'BRIEF.md'), `---\n${fm}\n---\n# ${name}\n`);
     };
-    await writeRoom('login', { title: 'Login', app: 'user', next: 'top', tags: ['auth'] });
+    await writeRoom('login', {
+      title: 'Login',
+      app: 'user',
+      next: 'top',
+      frame: 'phone',
+      tags: ['auth'],
+    });
     await writeRoom('top', { title: 'Top', app: 'user', next: 'detail', tags: ['auth', 'form'] });
     await writeRoom('detail', { title: 'Detail', app: 'user' });
     await writeRoom('admin-home', { title: 'Admin home', app: 'admin', next: 'reports' });
@@ -823,35 +831,171 @@ try {
       'persist: the user tab is still selected',
     );
 
-    // The artifact's own link walks to the next room, and the whole room follows
-    // it: the address, the header and the rail become that room's, so what a
-    // reviewer reads is always what is on screen.
+    // The walk: a link inside the mock, the next affordance, the crumb back, the
+    // room's own state, and the way out of the walk. The address, the header, the
+    // rail and the callouts all follow the screen on view.
     await writeFile(
       join(fixture, 'rooms', 'login', 'index.html'),
-      '<a href="../top/index.html">Go to top</a>\n',
+      `<main>
+        <button data-part="submit">Sign in</button>
+        <a href="../top/index.html">Next</a>
+        <a href="index-error.html">Error state</a>
+        <a href="notes.txt">Notes</a>
+      </main>\n`,
+    );
+    await writeFile(
+      join(fixture, 'rooms', 'login', 'index-error.html'),
+      '<main><p>Error state</p><button data-part="submit">Sign in</button></main>\n',
+    );
+    await writeFile(join(fixture, 'rooms', 'login', 'notes.txt'), 'The notes.\n');
+    await writeFile(
+      join(fixture, 'rooms', 'login', 'BEHAVIOUR.md'),
+      `# login — behaviour
+
+\`\`\`gherkin
+Feature: login
+
+  @login-1 part=submit "Signs in"
+  Scenario: valid credentials
+    Given the login screen
+    When the person signs in
+    Then the top screen follows
+\`\`\`
+`,
     );
     await writeFile(join(fixture, 'rooms', 'top', 'index.html'), '<h1>Top</h1>\n');
+    await writeFile(join(fixture, 'rooms', 'detail', 'index.html'), '<h1>Detail</h1>\n');
+
+    const frameUrl = () =>
+      String(
+        flowPage
+          .frames()
+          .find((f) => f !== flowPage.mainFrame())
+          ?.url() ?? '',
+      );
+    const title = () => flowPage.title();
+    const rail = () => flowPage.locator('.mr-rail').innerText();
+    const markers = () => flowPage.locator('.mr-marker').count();
+
     await flowPage.goto(`${flowUrl}/rooms/login`, { waitUntil: 'networkidle' });
     await flowPage.waitForTimeout(700);
-    await flowPage.frameLocator('iframe').getByText('Go to top').click();
+
+    check(
+      String(await flowPage.locator('.mr-frame').first().getAttribute('data-frame')) === 'phone',
+      'frame: a room’s frontmatter frame reaches the drawn frame',
+    );
+    check((await markers()) >= 1, 'walk: the login screen draws its callouts');
+
+    // The artifact's own link walks to the next room, and the whole room follows.
+    await flowPage.frameLocator('iframe').getByText('Next', { exact: true }).click();
     await flowPage.waitForURL('**/rooms/top', { timeout: 10000 }).catch(() => {});
     await flowPage.waitForTimeout(900);
-    const frame = flowPage.frames().find((f) => f !== flowPage.mainFrame());
     check(
-      String(frame?.url()).includes('/files/rooms/top/index.html'),
-      'artifact: a link inside the preview walks to the next room’s screen',
-      String(frame?.url()),
+      frameUrl().includes('/files/rooms/top/index.html'),
+      'walk: a link inside the mock walks to the next room’s screen',
+      frameUrl(),
     );
     check(
       flowPage.url().includes('/rooms/top'),
-      'artifact: the room follows the link (address)',
+      'walk: the room follows the link (address)',
       flowPage.url(),
     );
-    const followedTitle = await flowPage.title();
     check(
-      followedTitle.toLowerCase().includes('top'),
-      'artifact: the header follows the link',
-      followedTitle,
+      (await title()).toLowerCase().includes('top'),
+      'walk: the header follows the link',
+      await title(),
+    );
+    check(
+      (await rail()).toLowerCase().includes('top'),
+      'walk: the rail follows the link',
+      await rail(),
+    );
+    check((await markers()) === 0, 'walk: the callouts follow the link');
+
+    // The next affordance is the room's own frontmatter, not a link in the mock.
+    await flowPage.getByRole('button', { name: 'Next: detail' }).click();
+    await flowPage.waitForURL('**/rooms/detail', { timeout: 10000 }).catch(() => {});
+    await flowPage.waitForTimeout(700);
+    check(
+      flowPage.url().includes('/rooms/detail'),
+      'walk: the next affordance walks the room’s next',
+      flowPage.url(),
+    );
+    check(
+      (await title()).toLowerCase().includes('detail'),
+      'walk: the next affordance keeps the header in step',
+      await title(),
+    );
+
+    // The crumb walks back beyond the browser's own back, and the browser's back
+    // still works on top of it.
+    await flowPage.getByRole('button', { name: 'login', exact: true }).click();
+    await flowPage.waitForTimeout(700);
+    check(
+      flowPage.url().includes('/rooms/login'),
+      'walk: a crumb walks back to the screen it names',
+      flowPage.url(),
+    );
+    check(
+      (await title()).toLowerCase().includes('login'),
+      'walk: the crumb keeps the header in step',
+      await title(),
+    );
+    await flowPage.goBack();
+    await flowPage.waitForTimeout(700);
+    check(
+      flowPage.url().includes('/rooms/detail'),
+      'walk: the browser’s back still works after a crumb',
+      flowPage.url(),
+    );
+
+    // A room's own state is a screen on the same room: the address gains the
+    // state, the header and the rail stay the room's.
+    await flowPage.getByRole('button', { name: 'login', exact: true }).click();
+    await flowPage.waitForTimeout(700);
+    await flowPage.frameLocator('iframe').getByText('Error state', { exact: true }).click();
+    await flowPage.waitForTimeout(900);
+    check(
+      flowPage.url().includes('state=index-error.html'),
+      'walk: a link to a state stays on the room (address)',
+      flowPage.url(),
+    );
+    check(
+      frameUrl().includes('/files/rooms/login/index-error.html'),
+      'walk: a link to a state shows that state',
+      frameUrl(),
+    );
+    check(
+      (await title()).toLowerCase().includes('login'),
+      'walk: a state keeps the room’s header',
+      await title(),
+    );
+    check(
+      (await rail()).toLowerCase().includes('login'),
+      'walk: a state keeps the room’s rail',
+      await rail(),
+    );
+    check((await markers()) >= 1, 'walk: a state draws the room’s callouts');
+
+    // A link that is not a screen is outside the walk: the address stays on the
+    // room, and the way back to the room's own screen is offered.
+    await flowPage.getByRole('button', { name: 'login', exact: true }).click();
+    await flowPage.waitForTimeout(700);
+    await flowPage.frameLocator('iframe').getByText('Notes', { exact: true }).click();
+    await flowPage.waitForTimeout(700);
+    check(
+      flowPage.url().includes('/rooms/login') && !flowPage.url().includes('state='),
+      'walk: a link outside the rooms stays on the room',
+      flowPage.url(),
+    );
+    const back = flowPage.getByRole('button', { name: 'Back to this room' });
+    check((await back.count()) === 1, 'walk: a link outside the rooms offers the way back');
+    await back.click();
+    await flowPage.waitForTimeout(700);
+    check(
+      frameUrl().includes('/files/rooms/login/index.html'),
+      'walk: the way back returns to the room’s own screen',
+      frameUrl(),
     );
 
     check(flowErrors.length === 0, 'flow dashboard: console is clean', flowErrors.join(' | '));

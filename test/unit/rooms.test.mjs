@@ -197,6 +197,30 @@ test('a room names its own device, else the project default', async () => {
   }
 });
 
+test('a room’s frame resolves from its device and its own frontmatter', async () => {
+  const cfg = await fixture();
+  const brief = join(cfg.roomsDir, 'sign-in', 'BRIEF.md');
+  try {
+    const devices = normalizeDevices({ wide: { width: 1440, height: 900 } });
+    const tuned = { ...cfg, devices, thumbnail: { device: 'wide' } };
+    clearDocCache();
+    // The width alone is a browser; the room's frame says otherwise.
+    assert.equal((await roomInfo(tuned, 'sign-in')).frame, 'browser');
+
+    await writeFile(brief, '---\ntitle: Sign in\nframe: phone\n---\n# Sign in\n');
+    clearDocCache();
+    assert.equal((await roomInfo(tuned, 'sign-in')).frame, 'phone', 'the room’s frame');
+
+    // A device that names its own frame wins over the room's.
+    const framed = normalizeDevices({ wide: { width: 1440, height: 900, frame: 'browser' } });
+    const withFrame = { ...cfg, devices: framed, thumbnail: { device: 'wide' } };
+    clearDocCache();
+    assert.equal((await roomInfo(withFrame, 'sign-in')).frame, 'browser');
+  } finally {
+    await rm(cfg.roomsDir, { recursive: true, force: true });
+  }
+});
+
 test('changing the device marks the snapshot stale even when the artifact did not move', async () => {
   const cfg = await fixture();
   const dir = join(cfg.roomsDir, 'sign-in');

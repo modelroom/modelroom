@@ -53,6 +53,10 @@ export interface RoomInfo {
   sortAt: number;
   /** The device this room's snapshot renders at: its own, else the project's. */
   device: string;
+  /** The frame the room draws at that device; the device's own frame wins. */
+  frame?: FrameKind;
+  /** The merged frontmatter: `next` names the room's main transition. */
+  fields?: Record<string, unknown>;
   hasArtifact: boolean;
   hasThumb: boolean;
   /** The artifact changed after its snapshot: the committed png is out of date. */

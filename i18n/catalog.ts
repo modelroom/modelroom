@@ -310,6 +310,10 @@ without asking.`,
   'artifact.title': 'Artifact',
   'artifact.backToArtifact': 'Back to this room',
 
+  // ── the walk ───────────────────────────────────────────────────────────────
+  'nav.walk': 'Walk',
+  'nav.next': 'Next: {room}',
+
   // ── session ────────────────────────────────────────────────────────────────
 
   // ── parts / status ─────────────────────────────────────────────────────────
@@ -732,6 +736,10 @@ BEHAVIOUR.md、そして artifact を置きます。artifact の png は room �
   // ── artifact ───────────────────────────────────────────────────────────────
   'artifact.title': 'Artifact',
   'artifact.backToArtifact': 'この room に戻る',
+
+  // ── 歩いた道 ───────────────────────────────────────────────────────────────
+  'nav.walk': '歩いた道',
+  'nav.next': '次へ: {room}',
 
   // ── session ────────────────────────────────────────────────────────────────
 
