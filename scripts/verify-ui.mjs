@@ -277,6 +277,161 @@ try {
   );
   await artifactPage.screenshot({ path: join(outDir, 'room-surface.png') });
 
+  // ── the callouts: names, focus, contrast, and a clean Mock ────────────────
+  // The marker over the artifact is a labelled button; its rail row is a button
+  // named by its content. The two announce the same name. The lit line and marker
+  // are the danger colour, held against the panel they are drawn on — the same
+  // 3:1 shape as the flow-wire check above. axe then runs over the room with the
+  // callouts in hand, in both modes and both colour schemes.
+  const names = await artifactPage.evaluate(() => ({
+    markers: [...document.querySelectorAll('.mr-marker-dot')].map((el) => ({
+      tag: el.tagName,
+      label: el.getAttribute('aria-label'),
+    })),
+    rows: document.querySelectorAll('.mr-behaviour-row').length,
+  }));
+
+  check(
+    names.markers.length >= 1 && names.markers.every((m) => m.tag === 'BUTTON' && m.label),
+    `callouts: every marker is a labelled button (${names.markers.length})`,
+  );
+
+  // The rail row is named by its own content; the marker carries that same name.
+  // Ask the browser for the row's accessible name and hold it against the label.
+  const rowsNamed = await Promise.all(
+    names.markers.map((m) =>
+      artifactPage.locator('.mr-rail').getByRole('button', { name: m.label, exact: true }).count(),
+    ),
+  );
+  check(
+    names.rows >= 1 && rowsNamed.every((count) => count >= 1),
+    'callouts: a marker and its rail row are announced as the same thing',
+    names.markers.map((m) => m.label).join(' | '),
+  );
+
+  const focusable = await artifactPage.evaluate(() => {
+    const marker = document.querySelector('.mr-marker-dot');
+    const row = document.querySelector('.mr-behaviour-row');
+    const out = { marker: false, row: false };
+    if (marker) {
+      marker.focus();
+      out.marker = document.activeElement === marker && marker.tabIndex >= 0;
+    }
+    if (row) {
+      row.focus();
+      out.row = document.activeElement === row && row.tabIndex >= 0;
+    }
+    return out;
+  });
+  check(
+    focusable.marker && focusable.row,
+    'callouts: the marker and the rail row both take keyboard focus',
+  );
+
+  // The lit line and marker, and the panel behind them. `--mr-page` is what both
+  // the stage and the rail are painted with, so it is the panel to hold them to.
+  const calloutColours = () =>
+    artifactPage.evaluate(() => {
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--mr-page)';
+      document.body.appendChild(probe);
+      const panel = getComputedStyle(probe).color;
+      probe.remove();
+      const line = document.querySelector('.mr-connector-lit');
+      const marker = document.querySelector('.mr-marker-lit .mr-marker-dot');
+      return {
+        panel,
+        line: line ? getComputedStyle(line).stroke : null,
+        marker: marker ? getComputedStyle(marker).backgroundColor : null,
+      };
+    });
+
+  // The theme choice is remembered per browser, so a page opened after the theme
+  // check above may already be dark: set the scheme rather than assuming it.
+  const setScheme = async (name) => {
+    const current = await artifactPage.evaluate(() =>
+      document.documentElement.getAttribute('data-mantine-color-scheme'),
+    );
+    if (current !== name) {
+      await artifactPage
+        .getByRole('button', { name: name === 'dark' ? 'Dark theme' : 'Light theme' })
+        .click();
+      await artifactPage.waitForTimeout(250);
+    }
+  };
+
+  const litCallouts = async (schemeName) => {
+    await setScheme(schemeName);
+    await artifactPage.locator('.mr-marker-dot').first().hover();
+    await artifactPage.waitForTimeout(300);
+    const colours = await calloutColours();
+    const line = contrastRatio(colours.line, colours.panel);
+    const marker = contrastRatio(colours.marker, colours.panel);
+    check(
+      line >= 3,
+      `callouts: the lit line clears 3:1 on the panel (${schemeName}, ${line.toFixed(2)}:1)`,
+      `${colours.line} on ${colours.panel}`,
+    );
+    check(
+      marker >= 3,
+      `callouts: the lit marker clears 3:1 on the panel (${schemeName}, ${marker.toFixed(2)}:1)`,
+      `${colours.marker} on ${colours.panel}`,
+    );
+  };
+
+  await artifactPage.locator('.mr-marker-dot').first().hover();
+  await artifactPage.waitForTimeout(300);
+  check(
+    (await artifactPage.locator('.mr-connector').count()) >= 1 &&
+      (await artifactPage.locator('.mr-connectors').first().getAttribute('aria-hidden')) === 'true',
+    'callouts: the leader lines are decorative (aria-hidden)',
+  );
+
+  await litCallouts('light');
+  await litCallouts('dark');
+  await setScheme('light');
+
+  await artifactPage.addScriptTag({ content: axeSource });
+  const axeRoom = () =>
+    artifactPage.evaluate(async () => {
+      const result = await window.axe.run(document, { resultTypes: ['violations'] });
+      return result.violations.map((violation) => ({
+        id: violation.id,
+        impact: violation.impact,
+        nodes: violation.nodes.length,
+      }));
+    });
+
+  for (const schemeName of ['light', 'dark']) {
+    await setScheme(schemeName);
+    for (const mode of ['Spec', 'Mock']) {
+      await artifactPage.locator('[aria-label="View"]').getByText(mode, { exact: true }).click();
+      await artifactPage.waitForTimeout(300);
+      const violations = await axeRoom();
+      const serious = violations.filter((v) => v.impact === 'critical' || v.impact === 'serious');
+      check(
+        serious.length === 0,
+        `callouts: the room passes axe with callouts ${mode.toLowerCase()} (${schemeName})`,
+        serious.map((v) => `${v.id}(${v.impact}×${v.nodes})`).join(', ') ||
+          `${violations.length} minor violation(s)`,
+      );
+    }
+  }
+
+  // Mock must leave a clean document: no marker or line left behind to focus.
+  await artifactPage.locator('[aria-label="View"]').getByText('Mock', { exact: true }).click();
+  await artifactPage.waitForTimeout(300);
+  const mockLeftovers = await artifactPage.evaluate(() => ({
+    markers: document.querySelectorAll('.mr-marker').length,
+    dots: document.querySelectorAll('.mr-marker-dot').length,
+    connectors: document.querySelectorAll('.mr-connector').length,
+  }));
+  check(
+    mockLeftovers.markers === 0 && mockLeftovers.dots === 0 && mockLeftovers.connectors === 0,
+    'callouts: Mock leaves no hidden-but-focusable marker behind',
+    JSON.stringify(mockLeftovers),
+  );
+
   check(
     artifactErrors.length === 0,
     'artifact panel: console is clean',
