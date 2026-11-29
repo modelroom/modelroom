@@ -96,6 +96,8 @@ without asking.`,
   'cli.doctor.noArtifact': ', no {artifact}',
   'cli.doctor.bothConfigs':
     'both modelroom.json and modelroom/modelroom.json exist; the root one wins',
+  'cli.doctor.agentBlock':
+    'config {path}: the "agent" block is ignored — modelroom no longer runs an agent, so the key can be removed',
   'cli.doctor.allGood': 'all good',
   'cli.doctor.problems': '{count} problem(s)',
   'cli.doctor.optional': ' (optional)',
@@ -511,6 +513,8 @@ BEHAVIOUR.md、そして artifact を置きます。artifact の png は room �
   'cli.doctor.noArtifact': '、{artifact} なし',
   'cli.doctor.bothConfigs':
     'modelroom.json と modelroom/modelroom.json の両方があります。ルート側を使用します',
+  'cli.doctor.agentBlock':
+    '設定 {path}: "agent" ブロックは無視されます — modelroom はエージェントを実行しなくなったため、このキーは削除できます',
   'cli.doctor.allGood': 'すべて正常です',
   'cli.doctor.problems': '{count} 件の問題',
   'cli.doctor.optional': '（任意）',
