@@ -2,6 +2,7 @@
 // modelroom — CLI
 //
 //   modelroom [serve] [--port 4321] [--host 127.0.0.1] [--open] [--lang en|ja]
+//   modelroom mcp                     (JSON-RPC 2.0 over stdin/stdout, for an agent)
 //   modelroom init [<room>] [--dir rooms] [--lang en|ja] [--force] [--skip-install] [--no-script]
 //   modelroom check [--json] [--strict]
 //   modelroom doctor
@@ -207,6 +208,16 @@ if (cmd === 'serve') {
     );
     process.exit(1);
   }
+}
+
+// ── mcp ─────────────────────────────────────────────────────────────────────
+// A JSON-RPC 2.0 server over stdin/stdout — the layer as tools, so an agent asks
+// for element ↔ promise ↔ style instead of re-deriving it from markdown. No
+// `serve`, no port: it reads the files directly. Read-only. See docs/06-mcp.md.
+else if (cmd === 'mcp') {
+  const lang = await resolveCliLang(cwd, str(opts.lang));
+  const { serveMcp } = await import('../server/mcp.ts');
+  await serveMcp({ cwd, lang, version: pkg.version });
 }
 
 // ── init ────────────────────────────────────────────────────────────────────

@@ -14,6 +14,7 @@ export const en = {
 
 usage
   modelroom [serve] [--port 4321] [--host 127.0.0.1] [--open] [--lang en|ja]
+  modelroom mcp
   modelroom init [<room>] [--dir rooms] [--lang en|ja] [--force] [--skip-install] [--no-script]
   modelroom add <room> [--title "Sign in"]
   modelroom rename <old> <new> [--dry-run] [--force]
@@ -369,6 +370,52 @@ without asking.`,
     'The two states of the notice: the dashboard badge (click it) and the settings card. Nothing is installed — the command is the whole feature.',
   'kit.splitHint':
     "Mantine has no split pane; the room's columns and the docs split use this one library.",
+
+  // ── mcp — the layer as tools, not markdown ─────────────────────────────────
+  'mcp.server.title': 'modelroom — the design layer, as tools',
+  'mcp.instructions':
+    'The files are canonical. list_rooms, get_room and list_behaviours read the same records the room UI does; resolve_part ties a promise to the element it anchors and to the layer’s styles. Read-only: nothing here writes a room.',
+  'mcp.tool.listRooms':
+    'List every room with its record — title, status, tags, kind, device — and how many promises it carries.',
+  'mcp.tool.getRoom':
+    'One room: its record, the docs it has, its promises, and the data-part elements its artifact marks.',
+  'mcp.tool.listBehaviours':
+    'The promises in a room’s BEHAVIOUR.md, each with its data-part anchor, callout and scenario.',
+  'mcp.tool.resolvePart':
+    'Resolve a data-part to the artifact element it marks: the element’s markup, the layer’s tokens, and the stylesheets the room links.',
+  'mcp.tool.getDoc':
+    'Read one of a room’s docs (BRIEF.md, SPEC.md, BEHAVIOUR.md) as text, with its frontmatter split out.',
+  'mcp.tool.getDesign':
+    'The layer’s DESIGN.md: its text, its tokens, and the design system it names.',
+  'mcp.tool.renderRoom':
+    'Report whether a room’s snapshot is current, and the command that would render it. Read-only — it never writes the png.',
+  'mcp.arg.room': 'The room name — a directory under the layer’s rooms directory.',
+  'mcp.arg.part': 'The data-part name to resolve to an element.',
+  'mcp.arg.name': 'The doc name: one of the layer’s docs (BRIEF.md, SPEC.md, BEHAVIOUR.md).',
+  'mcp.resource.rooms': 'Every room and its record',
+  'mcp.resource.design': 'The layer’s design rules and tokens',
+  'mcp.resource.room': 'One room: record, docs, promises and marked parts',
+  'mcp.resource.behaviour': 'A room’s promises and their data-part anchors',
+  'mcp.resolve.note':
+    'Computed styles need a layout engine and this server has none. What is returned is the element’s own markup, the layer’s tokens, and the stylesheets the room links — the sources a layout engine would read.',
+  'mcp.resolve.notFound': 'No data-part="{part}" in {artifact}.',
+  'mcp.resolve.noParts':
+    'This room’s {artifact} marks no data-part, so no promise is anchored to an element.',
+  'mcp.resolve.noArtifact': 'This room has no {artifact}, so there is no element to resolve.',
+  'mcp.behaviour.empty': 'BEHAVIOUR.md declares no promises.',
+  'mcp.design.missing': 'No DESIGN.md in the layer — no tokens are recorded.',
+  'mcp.render.readOnly': 'modelroom mcp is read-only; it never writes the snapshot.',
+  'mcp.render.stale': 'The snapshot is older than the artifact.',
+  'mcp.render.current': 'The snapshot is current.',
+  'mcp.error.unknownRoom': 'no such room: {room}',
+  'mcp.error.unknownDoc': 'unknown doc: {name} — use one of {docs}',
+  'mcp.error.unknownTool': 'unknown tool: {tool}',
+  'mcp.error.missingParam': 'missing required parameter: {param}',
+  'mcp.error.badRequest': 'not a JSON-RPC 2.0 request',
+  'mcp.error.unknownMethod': 'method not found: {method}',
+  'mcp.error.unknownResource': 'unrecognized resource: {uri}',
+  'mcp.error.internal': 'internal error',
+  'mcp.error.parse': 'invalid JSON',
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -380,6 +427,7 @@ export const ja: Messages = {
 
 使い方
   modelroom [serve] [--port 4321] [--host 127.0.0.1] [--open] [--lang en|ja]
+  modelroom mcp
   modelroom init [<room>] [--dir rooms] [--lang en|ja] [--force] [--skip-install] [--no-script]
   modelroom add <room> [--title "Sign in"]
   modelroom rename <old> <new> [--dry-run] [--force]
@@ -744,6 +792,53 @@ BEHAVIOUR.md、そして artifact を置きます。artifact の png は room �
     '通知の状態: ダッシュボードのバッジ（クリック）と設定カード。インストールはしません — 表示するのはコマンドまでです。',
   'kit.splitHint':
     'Mantine に分割ペインはありません。room の列とドキュメントの分割はこの1つのライブラリを使います。',
+
+  // ── mcp — レイヤーを markdown ではなくツールとして ────────────────────────
+  'mcp.server.title': 'modelroom — デザインレイヤーをツールとして',
+  'mcp.instructions':
+    'ファイルが正です。list_rooms・get_room・list_behaviours は room UI と同じ記録を読み、resolve_part は約束を、それが指す要素とレイヤーのスタイルへ結びつけます。読み取り専用で、ここから room に書き込むことはありません。',
+  'mcp.tool.listRooms':
+    'すべての room を、記録（タイトル・状態・タグ・kind・デバイス）と約束の数つきで一覧します。',
+  'mcp.tool.getRoom':
+    'ひとつの room: 記録、持っているドキュメント、約束、そして artifact が印をつけた data-part 要素。',
+  'mcp.tool.listBehaviours':
+    'room の BEHAVIOUR.md にある約束を、data-part アンカー・コールアウト・シナリオつきで返します。',
+  'mcp.tool.resolvePart':
+    'data-part を、それが印をつけた artifact 要素へ解決します: 要素のマークアップ、レイヤーのトークン、room がリンクするスタイルシート。',
+  'mcp.tool.getDoc':
+    'room のドキュメント（BRIEF.md・SPEC.md・BEHAVIOUR.md）を、frontmatter を分けてテキストで読みます。',
+  'mcp.tool.getDesign':
+    'レイヤーの DESIGN.md: 本文、トークン、そして名指しされたデザインシステム。',
+  'mcp.tool.renderRoom':
+    'room のスナップショットが最新かを報告し、描画するコマンドを返します。読み取り専用 — png は書き込みません。',
+  'mcp.arg.room': 'room 名 — レイヤーの rooms ディレクトリ配下のディレクトリ名です。',
+  'mcp.arg.part': '要素へ解決する data-part 名。',
+  'mcp.arg.name':
+    'ドキュメント名: レイヤーのドキュメント（BRIEF.md・SPEC.md・BEHAVIOUR.md）のいずれか。',
+  'mcp.resource.rooms': 'すべての room とその記録',
+  'mcp.resource.design': 'レイヤーのデザインルールとトークン',
+  'mcp.resource.room': 'ひとつの room: 記録・ドキュメント・約束・印をつけた parts',
+  'mcp.resource.behaviour': 'room の約束とその data-part アンカー',
+  'mcp.resolve.note':
+    '計算済みスタイルにはレイアウトエンジンが必要で、このサーバーは持ちません。返すのは要素自身のマークアップ、レイヤーのトークン、room がリンクするスタイルシート — レイアウトエンジンが読むのと同じ元データです。',
+  'mcp.resolve.notFound': '{artifact} に data-part="{part}" はありません。',
+  'mcp.resolve.noParts':
+    'この room の {artifact} は data-part を1つも印つけていないため、どの約束も要素に固定されていません。',
+  'mcp.resolve.noArtifact': 'この room には {artifact} がないため、解決する要素がありません。',
+  'mcp.behaviour.empty': 'BEHAVIOUR.md に約束はありません。',
+  'mcp.design.missing': 'レイヤーに DESIGN.md がありません — トークンは記録されていません。',
+  'mcp.render.readOnly': 'modelroom mcp は読み取り専用です。スナップショットは書き込みません。',
+  'mcp.render.stale': 'スナップショットが artifact より古いです。',
+  'mcp.render.current': 'スナップショットは最新です。',
+  'mcp.error.unknownRoom': 'room がありません: {room}',
+  'mcp.error.unknownDoc': '不明なドキュメントです: {name} — {docs} のいずれかを指定してください',
+  'mcp.error.unknownTool': '不明なツールです: {tool}',
+  'mcp.error.missingParam': '必須パラメータがありません: {param}',
+  'mcp.error.badRequest': 'JSON-RPC 2.0 のリクエストではありません',
+  'mcp.error.unknownMethod': 'メソッドがありません: {method}',
+  'mcp.error.unknownResource': '不明なリソースです: {uri}',
+  'mcp.error.internal': '内部エラー',
+  'mcp.error.parse': '不正な JSON',
 };
 
 export const CATALOGS: Record<Lang, Messages> = { en, ja };
