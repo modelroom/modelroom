@@ -2,6 +2,7 @@
 // modelroom — CLI
 //
 //   modelroom [serve] [--port 4321] [--host 127.0.0.1] [--open] [--lang en|ja]
+//   modelroom mcp                     (JSON-RPC 2.0 over stdin/stdout, for an agent)
 //   modelroom init [<room>] [--dir rooms] [--lang en|ja] [--force] [--skip-install] [--no-script]
 //   modelroom check [--json] [--strict]
 //   modelroom doctor
@@ -207,6 +208,16 @@ if (cmd === 'serve') {
     );
     process.exit(1);
   }
+}
+
+// ── mcp ─────────────────────────────────────────────────────────────────────
+// A JSON-RPC 2.0 server over stdin/stdout — the layer as tools, so an agent asks
+// for element ↔ promise ↔ style instead of re-deriving it from markdown. No
+// `serve`, no port: it reads the files directly. Read-only. See docs/06-mcp.md.
+else if (cmd === 'mcp') {
+  const lang = await resolveCliLang(cwd, str(opts.lang));
+  const { serveMcp } = await import('../server/mcp.ts');
+  await serveMcp({ cwd, lang, version: pkg.version });
 }
 
 // ── init ────────────────────────────────────────────────────────────────────
@@ -867,6 +878,18 @@ else if (cmd === 'doctor') {
       optional: true,
     });
   }
+  // v1's config carried an `agent` block — modelroom ran the agent itself. v2
+  // runs no agent and ignores the key, so it is harmless; but a reader should be
+  // told it now does nothing rather than wonder, so `doctor` names it and says it
+  // can go. Only a real block counts: a config we cannot parse is the config
+  // check's business, not this one's.
+  if (configFound && (await hasStaleAgentBlock(cfg.configPath))) {
+    checks.push({
+      ok: false,
+      label: t(lang, 'cli.doctor.agentBlock', { path: rel(cfg.configPath, cwd) }),
+      optional: true,
+    });
+  }
 
   const { playwrightAvailable } = await import('../server/artifact.ts');
   const pw = await playwrightAvailable();
@@ -1148,6 +1171,24 @@ async function exists(p: string): Promise<boolean> {
   try {
     await access(p, constants.F_OK);
     return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Does the committed config still carry v1's `agent` block? Unknown keys are
+ * ignored by `loadConfig`, so this is not an error — the block simply no longer
+ * configures anything. `doctor` reads the raw file to name it: a key the tool
+ * stopped honouring is exactly the kind of quiet drift a diagnostic is for.
+ * A config we cannot parse names nothing here; the config check reports it.
+ */
+async function hasStaleAgentBlock(configPath: string): Promise<boolean> {
+  const raw = await readFile(configPath, 'utf8').catch(() => null);
+  if (raw === null) return false;
+  try {
+    const json: unknown = JSON.parse(raw);
+    return typeof json === 'object' && json !== null && Object.hasOwn(json, 'agent');
   } catch {
     return false;
   }
