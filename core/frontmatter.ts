@@ -9,7 +9,7 @@
 // lists. Nested maps are reported, not silently accepted — facets are built from
 // this map, so a nested value has nowhere to go.
 
-import { open, readFile } from 'node:fs/promises';
+import { open } from 'node:fs/promises';
 
 export const HEAD_BYTES = 8192;
 const OPEN = /^---[ \t]*\r?\n/;
@@ -249,7 +249,10 @@ export async function readFrontmatterFile(
     const { bytesRead } = await fh.read(buf, 0, buf.length, 0);
     const slice = buf.subarray(0, bytesRead).toString('utf8');
     if (needsWholeFile(slice)) {
-      return { ...parseFrontmatter(await readFile(path, 'utf8')), source: 'full' };
+      // The same handle, not a second open by name: the path could point at a
+      // different file between the head read and the whole read. The positional
+      // read above left the position at 0, so this reads from the start.
+      return { ...parseFrontmatter(await fh.readFile('utf8')), source: 'full' };
     }
     return { ...parseFrontmatter(slice), source: 'head' };
   } finally {
