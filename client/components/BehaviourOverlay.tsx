@@ -11,6 +11,7 @@
 
 import { useEffect, useState, type RefObject } from 'react';
 import type { BehaviourPromise } from '../lib/api.ts';
+import { useI18n } from '../lib/i18n.tsx';
 import { useConnectors } from './Connectors.tsx';
 
 interface Placed {
@@ -18,9 +19,27 @@ interface Placed {
   part: string | null;
   callout: string | null;
   scenario: string | null;
+  /** The promise's place in the whole list: the number on the marker. */
+  index: number;
   /** The element's top-left, in the iframe's own coordinates. */
   x: number;
   y: number;
+}
+
+/**
+ * The name a promise goes by. A rail row is named by its own content — the
+ * number, the title, the callout, the part — and this rebuilds that same name
+ * for the marker over the artifact, so a screen reader hears the dot and the row
+ * as one promise. The marker's visible text is its number, which the name starts
+ * with, so the label stays inside the name (WCAG 2.5.3, Label in Name).
+ */
+export function promiseLabel(index: number, promise: BehaviourPromise, noPart: string): string {
+  return [
+    String(index + 1),
+    promise.scenario ?? promise.id,
+    ...(promise.callout ? [promise.callout] : []),
+    promise.part ?? noPart,
+  ].join(' ');
 }
 
 export interface BehaviourOverlayProps {
@@ -48,6 +67,7 @@ export function BehaviourOverlay({
   onHover,
   nonce,
 }: BehaviourOverlayProps) {
+  const { t } = useI18n();
   const { setMarker, remeasure } = useConnectors();
   const [placed, setPlaced] = useState<Placed[]>([]);
 
@@ -66,18 +86,18 @@ export function BehaviourOverlay({
         return;
       }
       const next: Placed[] = [];
-      for (const promise of promises) {
-        if (!promise.part) continue;
+      promises.forEach((promise, index) => {
+        if (!promise.part) return;
         let el: Element | null = null;
         try {
           el = doc.querySelector(`[data-part="${promise.part}"]`);
         } catch {
           el = null;
         }
-        if (!el) continue;
+        if (!el) return;
         const rect = el.getBoundingClientRect();
-        next.push({ ...promise, x: rect.left, y: rect.top });
-      }
+        next.push({ ...promise, index, x: rect.left, y: rect.top });
+      });
       setPlaced(next);
     };
 
@@ -96,9 +116,9 @@ export function BehaviourOverlay({
     remeasure();
   }, [placed, remeasure]);
 
-  // A marker's number is its promise's place in the whole list, so the marker and
-  // the rail row always say the same number, part or no part.
-  const number = new Map(promises.map((promise, index) => [promise.id, index + 1]));
+  // A marker's number is its promise's place in the whole list, and its label is
+  // the same one the rail row carries, so the dot and the row are announced as
+  // the same thing.
   const lit = active ?? hover;
 
   return (
@@ -118,7 +138,7 @@ export function BehaviourOverlay({
               type="button"
               ref={(element) => setMarker(marker.id, element)}
               className="mr-marker-dot"
-              aria-label={`${number.get(marker.id)}. ${marker.callout ?? marker.scenario ?? marker.id}`}
+              aria-label={promiseLabel(marker.index, marker, t('behaviour.noPart'))}
               title={marker.callout ?? marker.scenario ?? undefined}
               onMouseEnter={() => onHover(marker.id)}
               onMouseLeave={() => onHover(null)}
@@ -126,7 +146,7 @@ export function BehaviourOverlay({
               onBlur={() => onHover(null)}
               onClick={() => onActivate(isActive ? null : marker.id)}
             >
-              {number.get(marker.id)}
+              {marker.index + 1}
             </button>
           </div>
         );
