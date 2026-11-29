@@ -71,11 +71,11 @@ test('a name resolves in order: explicit, then room, then project', () => {
   assert.equal(resolveDeviceName(devices, 'gone', undefined), DEFAULT_DEVICE);
 });
 
-test('the picker lists the built-ins first, then the project’s own', () => {
+test('the picker lists the built-ins, then the presets, then the project’s own', () => {
   const devices = normalizeDevices({ kiosk: { width: 1024, height: 768 } });
   assert.deepEqual(
     listDevices(devices).map((d) => d.name),
-    ['sp', 'tablet', 'pc', 'kiosk'],
+    ['sp', 'tablet', 'pc', 'iphone-15', 'ipad', 'macbook', 'pixel-8', 'kiosk'],
   );
   assert.equal(isDeviceName(devices, 'kiosk'), true);
   assert.equal(isDeviceName(devices, 'nope'), false);

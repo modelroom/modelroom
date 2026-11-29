@@ -82,9 +82,9 @@ const SAMPLE_BEHAVIOUR: BehaviourPromise[] = [
 ];
 
 const FRAME_DEVICES: DeviceInfo[] = [
-  { name: 'pc', width: 520, height: 300, rotated: false, frame: 'browser' },
+  { name: 'browser', width: 520, height: 300, rotated: false, frame: 'browser' },
   { name: 'tablet', width: 380, height: 300, rotated: false, frame: 'tablet' },
-  { name: 'sp', width: 200, height: 380, rotated: false, frame: 'phone' },
+  { name: 'phone', width: 200, height: 380, rotated: false, frame: 'phone' },
   { name: 'none', width: 300, height: 200, rotated: false, frame: 'none' },
 ];
 
@@ -285,7 +285,13 @@ function FramesDemo() {
     <Group align="flex-start" gap="xl" wrap="wrap">
       {FRAME_DEVICES.map((device) => (
         <Stack key={device.name} gap={4} align="center">
-          <DeviceFrame device={device} frame scale={1} height={device.height}>
+          <DeviceFrame
+            device={device}
+            frame
+            scale={1}
+            height={device.height}
+            path={device.frame === 'browser' ? '/files/rooms/checkout/index.html' : undefined}
+          >
             <Screen label={device.name} />
           </DeviceFrame>
           <Text size="xs" c="dimmed" ff="monospace">
