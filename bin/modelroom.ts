@@ -26,7 +26,7 @@ import {
   type Lang,
 } from '../core/config.ts';
 import { detectLang } from '../core/locale.ts';
-import { BUILTIN_DEVICES, isDeviceName, listDevices } from '../core/device.ts';
+import { DEFAULT_DEVICES, isDeviceName, listDevices } from '../core/device.ts';
 import { t, type MessageKey } from '../i18n/catalog.ts';
 import { readTemplate, ROOM_FILES, SKILLS } from '../core/templates.ts';
 import {
@@ -250,7 +250,7 @@ else if (cmd === 'init') {
       port: 4321,
       host: '127.0.0.1',
       lang: detected.lang,
-      devices: { ...BUILTIN_DEVICES },
+      devices: { ...DEFAULT_DEVICES },
       thumbnail: { device: 'tablet', scale: 1 },
       kind: 'mock',
       rootDir: designDir,
