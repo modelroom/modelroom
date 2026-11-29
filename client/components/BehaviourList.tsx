@@ -4,7 +4,9 @@
 //
 // A promise with no `part` is still listed — it is a promise the room keeps, it
 // just points at nothing on the screen, so it has no line. Pointing at a row (or
-// its marker) lights the other through the state `RoomSurface` lifts.
+// its marker) lights the other through the state `RoomSurface` lifts. The row is
+// named by its own content, and the marker over the artifact is labelled with
+// that same name (`promiseLabel`), so a screen reader hears them as one promise.
 
 import { Box, Group, Text } from '@mantine/core';
 import type { BehaviourPromise } from '../lib/api.ts';
