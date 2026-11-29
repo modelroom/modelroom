@@ -198,7 +198,10 @@ async function renderToFile({
     await page.screenshot({ path: out, fullPage: true, type: 'png' });
     return { ok: true, width, height };
   } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+    // The detail stays in the terminal; the browser gets the generic message.
+    const detail = err instanceof Error ? err.message : String(err);
+    process.stderr.write(`modelroom: cannot render ${room}: ${detail}\n`);
+    return { ok: false, error: t(cfg.lang, 'server.renderFailed') };
   } finally {
     await page?.close().catch(() => {});
   }
@@ -248,7 +251,10 @@ export async function renderArtifact({
     await place(tmp, out);
   } catch (err) {
     await unlink(tmp).catch(() => {});
-    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+    // The detail stays in the terminal; the browser gets the generic message.
+    const detail = err instanceof Error ? err.message : String(err);
+    process.stderr.write(`modelroom: cannot move ${out} into place: ${detail}\n`);
+    return { ok: false, error: t(cfg.lang, 'server.renderFailed') };
   }
   return {
     ok: true,

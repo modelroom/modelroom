@@ -19,8 +19,15 @@ jobs:
       tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
       # release-please-config.json + .release-please-manifest.json are the source of truth.
+      # release-please opens its PR with the token below. A token minted from
+      # GITHUB_TOKEN suppresses workflow runs, so the release PR would reach the
+      # merge without CodeQL or CI ever seeing it. A PAT (contents +
+      # pull-requests: write) makes the PR's own checks run; until the secret is
+      # set, the default token keeps the release working.
       - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5
         id: release
+        with:
+          token: ${{ secrets.RELEASE_TOKEN || github.token }}
 
   publish:
     name: npm publish (provenance)
